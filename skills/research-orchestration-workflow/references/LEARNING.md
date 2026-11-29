@@ -637,3 +637,36 @@
 5. **提交**到 git
 6. **追加**新一段 task 记录到本文件
 7. **循环**直到 30 turns / 30min / 200k tokens 任一触发 → compact / circuit breaker
+---
+
+## task · T-20261127-003 / T-20261127-004 · 稿件逐节 ReAct 修订（2026-11-27 22:50 → 11-28）
+
+**任务类型**：投稿前稿件逐节修订（Methods / Results / Intro+Discussion / 图注 / 格式 / 摘要 / 标题）。
+**成员**：methodological-reviewer → consistency-auditor → domain-expert-biomed（串行，用户要求不并行）。
+**结果**：success。落地 19 处行内修改；15 条候选文献出清单未插稿；14 条作者裁决项。
+
+**Observability（4 项）**
+| 指标 | 值 |
+|---|---|
+| 成功率（任务类型分） | 成员 3/3 交付；主理人落地 1/1；门禁 4/5 过（G2 strict exit 1 为既有状态，非本任务引入） |
+| 平均 tool call 次数 / 任务 | 主线程约 75 次（含 3 次 spawn）；子代理各 ≤34 turns |
+| 重试次数 / 任务 | 0 次成员重试；主理人跟进补丁 1 次（R-D 措辞）；任务包校验重写 5 次（见教训） |
+| 失败时 next_actions 字段存在率 | 14/14（100%） |
+
+**本任务验证有效的做法**
+1. **成员结论必须由主理人对照落盘文件独立重算**。本轮三次复核各拦下至少一条错误：F1「−0.032 全仓无产物」不成立（产物在 M17 目录，成员漏查）；E09 的 DOI 抄错并指向一篇无关论文；成员的词数估算与实测相差 7 倍（+11 vs +18）。
+2. **补丁先 DRY RUN 再写盘，且每个新数字从落盘源重算**。R-A/R-B/R-C/R-D/M-D/HyPhy 版本六个新值全部重算吻合。
+3. **REVIEW 阶段做反向证伪**，拦下自己引入的一处不准确措辞（"best-powered"：样本最大的地点并不富集）。
+4. **补丁回放验证**：从备份出发两脚本顺序执行，产物与线上稿件 md5 逐字节一致。
+
+**教训（回流为 harness 规则）**
+- **[任务包校验]** `assemble_spawn_prompt.py --check-task-package` 的五要素结构化校验要求：`acceptance_criteria` 必须是对象数组，每项含 `check` / `judge_mode`（枚举：机 / 人 / 机+人）/ `threshold`（字符串须含「源 」）三件套；`constraints` 必须在顶层。首次使用连改 5 次才过 → 下次直接按此结构写。
+- **[状态机预算]** `state_io.py` 默认 `max_time 1800s`。串行三成员的任务每成员约 10–12 分钟，加上主理人复核，30 分钟必然触顶 → 续跑类任务初始化时即设 `--max-time 7200 --max-turns 40`，不要等熔断后重开。
+- **[同阶段写检查点]** 同一阶段内多次 `advance` 需 `--force --force-reason`，否则被「按序推进门禁」拒绝。intra-phase 检查点应直接带 force。
+- **[环境]** 门禁脚本（figv3 / numbers / check_links）依赖 `pdfplumber` 等，须用 conda `bio` 环境的 python；系统 `python3` 会 ModuleNotFoundError。且 `cmd | tail; echo $?` 取到的是 `tail` 的退出码——须先重定向到文件再取 `$?`。
+- **[词数口径]** 口径 A = Introduction + Results + Discussion + Conclusions，Methods 与 Declarations、图注区不计入。估算预算时先按节拆分再相加，不要整体估。
+- **[验证脚本的严谨性]** pandoc 会把 ASCII 直引号转为弯引号、把 markdown `**` 转为格式——验证 docx 内容时匹配串不能含直引号或 `**`。
+- **[不要为一个不存在的问题设计修复]** REVIEW 中曾因自己漏加一列（得 2,493 而非 2,497）而准备改掉一句正确的话（R-B）；也曾因看错一张表（M17 的 tab_V1b.csv 而非主模型表）而怀疑一句正确的话（M-G）。两次都是先停下来核实事实，才发现无需修改 → 「怀疑某处写错」时，第一步永远是回到落盘源重算，而不是先想怎么改。
+- **[编排层熔断的处置]** 触顶后协议要求升级用户而非自行绕过。用 AskUserQuestion 给三个选项，用户选「重开继续」→ 新任务 ID 续跑并把前序记录拷入。
+
+**未做 / 遗留**：git 未提交（待用户裁决）；15 条文献未插入；G2 strict 的 10 件不可检图件待作者目检；文献前向引文追踪未做。
