@@ -92,11 +92,6 @@ def no_traceback(out: str) -> bool:
     return "Traceback (most recent call last)" not in out
 
 
-def run_and_capture(ws: Path, *args) -> tuple:
-    """跑一次子命令并同时返回 (rc, 输出)。"""
-    return run(*args)
-
-
 def case_t1_resume_does_not_rewrite_done() -> None:
     """T1：done 终态 + 事后超时 → resume 不得把 done 改写为 aborted。
 

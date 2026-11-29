@@ -2,6 +2,29 @@
 
 所有重要变更按版本倒序记录。格式基于 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [Unreleased] - 2026-11-29
+
+> **代码库全量审计修复 + 2 项既有改动补入库**。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为、门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V10）**零变更**；门禁与 CI 计数不变（22 门禁 / 23 CI step）。版本号暂不递增，待下一次功能/修复发布统一升版。
+
+### Fixed — 代码库全量审计 8 项（2026-11-29）
+
+审计范围 12,248 行 / 27 个 Python 文件 + CI + 33 份 Markdown + 9 份 JSON；功能损坏 0 项。修复后 `rot.py check` **22/22 ALL GREEN**。
+
+- **反模式复发**：`protocol_check_selftest.py` 的 N11 用例用 `CHECKER.parents[3]` 硬索引包根——同包 `protocol_check.py` 已明令禁止（层级一变会静默复制错误子树，比 IndexError 更难发现）。改为向上逐层探测 `agents/` + `.codebuddy-plugin/` 双标记，探测失败显式报错不静默降级。
+- **契约与实现脱钩**：`state_io.py` 的 `METRIC_KEYS`（4 键契约）零引用，`finish` 硬编码键名。改为写入前做键集一致性校验，偏离时 stderr 告警并留痕，**不阻断**（沿用 #22 的降级不阻断范式）。
+- **死代码清理 4 处**：`protocol_check.py` 的 `EVIDENCE_PRODUCERS` + `_ATOMIC_EXECUTORS`（v2.0 遗留，现行用 `_V24` 常量）、`tests/test_cross_layer_binding.py` 的 `TERMINAL`、`tests/test_state_runtime_sequencing.py` 的 `run_and_capture` 死包装（docstring 称返回 tuple 实际只转发）、`memory_log.py` 未使用的 `import json`。
+- **文档口径陈旧 2 处**：`docs/harness-iteration-loop.md` 中 E4/#22「未闭环、留待 R8」与同文件 §10.2 已闭环记录矛盾——补时间注记，保留历史原陈述；README 中 Claude Desktop 桥接「计划 v2.1」在 v2.6.0 下已成假承诺——改为「无确定版本，原计划已顺延」。
+
+未修并转技术债登记：超长函数 5 个（数据表驱动用例集，拆分收益低于回归风险）、`scripts/test_phase_normalization.py` 位置不一致（移动需同步 README 三处 + CONTRIBUTING + CI，并触发 V1 重新计数）、vendor 头部「6 个专家包」与「4 个无差异包 + viral-evo-lab」枚举不闭合（该文件是跨包共用真源，须跨包统一改）。
+
+### Fixed — vendor 跨包同步补入库（落地于 2026-11-22）
+
+`vendor/shared-core/assemble_spawn_prompt.py`：`resolve_skill_paths` 对未知技能由「静默跳过」改为 fail-loud（exit 3，与 `resolve_expert_dir` / `load_member_md` 的资源缺失口径一致），合法技能解析结果与顺序逐字不变（694 → 708 行）；`VENDOR.json` 的 sha256 / lines / synced_at / synced_by 同步，实测逐字节一致。
+
+### Docs — LEARNING 经验回流补入库（落地于 2026-11-27~28）
+
+`skills/research-orchestration-workflow/references/LEARNING.md` 新增 task 小节，记录 T-20261127-003/-004 稿件逐节 ReAct 修订的可复用经验。
+
 ## [2.6.0] - 2026-11-17
 
 > **团队扩充 8 → 12 成员 + 宿主接管看门狗**（feature + 程序检查）。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为**零变更**；门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V10）**零变更**，仅成员集合基数随之扩展。

@@ -202,7 +202,24 @@ def run_case(cid, desc, suites, mutate, expect_rc, expect_hit) -> bool:
         # 整包副本（whole_pkg=True 时把整个包复制到临时目录再注入）。
         whole_pkg = (cid == "N11")
         if whole_pkg:
-            pkg_src = CHECKER.parents[3]
+            # 包根定位不用 parents[N] 硬索引——与 protocol_check.load_agent_ids 同款范式。
+            # 本文件位于 skills/<skill>/scripts/，硬索引 parents[3] 只在当前嵌套深度下
+            # 恰好正确；一旦 skill 目录层级变化（上提/加深），它不会 IndexError，而是
+            # 静默指向错误目录 → copytree 复制错子树 → N11 假红或假绿，比崩溃更难发现。
+            # 改为向上逐层找「同时含 agents/ 与 .codebuddy-plugin/」的包根（两标记同源）。
+            pkg_src = None
+            probe = CHECKER.parent
+            for _ in range(6):
+                if (probe / "agents").is_dir() and (probe / ".codebuddy-plugin").is_dir():
+                    pkg_src = probe
+                    break
+                if probe.parent == probe:
+                    break
+                probe = probe.parent
+            if pkg_src is None:
+                print(f"  ❌ {cid} {desc}: 无法定位包根"
+                      f"（向上 6 层内未找到同时含 agents/ 与 .codebuddy-plugin/ 的目录）")
+                return False
             pkg_dst = Path(tmp) / "pkg"
             shutil.copytree(
                 pkg_src, pkg_dst,

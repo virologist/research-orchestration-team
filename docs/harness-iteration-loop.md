@@ -394,6 +394,12 @@ evidence 表。CI 门禁 step 17→18（+State IO file robustness + checkpoint c
 留待 R8；台账 §10.2 #22（`init` / `budget` 主动放宽熔断阈值）同属 registry 语义变更，
 本轮不裁决。
 
+> **状态更新（2026-11-18 · v2.6.0）**：上述两项均已在 R8 之后闭环，本节保留为 **R7 时点
+> 的历史陈述**，不代表当前状态——E4 跨层缺口 → `decisions/ADR-0028.md`
+> （`check_envelope_state_binding` 四契约 + `tests/test_cross_layer_binding.py` 8 条全绿）；
+> #22 → `decisions/ADR-0022.md`（放宽熔断阈值改为告警 + notes 留痕、rc 语义不变）。
+> 当前状态以 §10.2 台账 #22 / #28 的行为准。
+
 ## 7. 已修复问题黑名单（禁止当作新发现重复上报）
 
 > **引用式登记（R1 修订）**：本表**不转录历史缺陷的原始措辞**。`scripts/manifest_check.py` 的 C8 对仓库全文做废弃表述正则扫描，其豁免名单 `SCAN_EXEMPT`（:108）是硬编码文件名白名单，本文件不在其中——R1 首次落盘时因抄录历史术语名触发 3 项假红（见 §8 `FM-R1-01`）。逐条原文以下列审计文档为准：

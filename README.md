@@ -293,7 +293,7 @@ claude --plugin-dir ./research-orchestration-team
 |------|---------|-----------------|---------|
 | **Claude Code** | `.claude-plugin/plugin.json` + `marketplace.json` | `/plugin marketplace add` | `~/.claude/skills/` 或 `--plugin-dir` |
 | **WorkBuddy** | `.codebuddy-plugin/plugin.json` + `marketplace.json` | `/plugin marketplace add` | `~/.workbuddy/plugins/marketplaces/my-experts/plugins/` |
-| **Claude Desktop** | 通过 MCP bridge 包装 | 暂不支持 marketplace，需手动装 | 桥接方案尚未落地（计划 v2.1），当前请按方式 2 手动安装 |
+| **Claude Desktop** | 通过 MCP bridge 包装 | 暂不支持 marketplace，需手动装 | 桥接方案尚未落地（**无确定版本**，原计划的 v2.1 已顺延），当前请按方式 2 手动安装 |
 
 > **为什么需要 `marketplace.json`**：`/plugin marketplace add owner/repo` 要求仓库根存在
 > `.claude-plugin/marketplace.json`。仅有 `plugin.json` 的裸插件仓库无法通过该命令添加

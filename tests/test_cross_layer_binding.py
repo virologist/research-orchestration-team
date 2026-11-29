@@ -26,7 +26,6 @@ PKG = HERE.parent
 PC_PATH = PKG / "skills" / "research-orchestration-workflow" / "scripts" / "protocol_check.py"
 
 RESULTS: list[tuple[str, bool, str]] = []
-TERMINAL = "NEXT"
 PHASES = ["FREEZE", "IDENTIFY", "COLLAPSE", "CLARIFY", "ALIGN",
           "EXECUTE", "REVIEW", "NEXT"]
 

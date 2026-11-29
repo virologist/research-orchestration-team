@@ -942,6 +942,15 @@ def cmd_finish(args) -> int:
                                             else (0.0 if args.next_actions_missing
                                                   else prev_next)),
         }
+        # 契约一致性保险：METRIC_KEYS 声明的 4 个键必须与实际落盘键集完全一致。
+        # 偏离只告警不阻断（沿用 #22 ADR-0022 的「降级不阻断」范式），但会立刻
+        # 暴露「改了 metrics 键却忘了同步 registry 契约常量」这类静默脱钩——
+        # 此前 METRIC_KEYS 定义了却从未被引用，契约与实现各写各的。
+        _missing_metric = sorted(set(METRIC_KEYS) - set(metrics))
+        _extra_metric = sorted(set(metrics) - set(METRIC_KEYS))
+        if _missing_metric or _extra_metric:
+            print(f"⚠️ metrics 键与 METRIC_KEYS 契约偏离：缺={_missing_metric} "
+                  f"多={_extra_metric}（请同步 registry §评估与观测）", file=sys.stderr)
         state["metrics"] = metrics
         if aborted:
             # 熔断终态不被「标记完成」抹掉：只归档 metrics + 留痕

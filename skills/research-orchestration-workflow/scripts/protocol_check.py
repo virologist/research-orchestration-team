@@ -45,9 +45,6 @@ REQUIRED_FIELDS_V20 = ["v", "msg_id", "ts", "from", "to", "type", "trace_id",
                        "status", "confidence", "context_ref", "payload"]
 VALID_TYPES = {"TASK", "RESULT", "CLARIFY", "REVIEW", "ERROR", "STATUS", "HANDOFF"}
 VALID_STATUS_V20 = {"PENDING", "RUNNING", "SUCCESS", "FAILED", "BLOCKED"}
-# v2.1.2：domain-expert 拆为 3 atomic 后执行者集合扩容（超集，兼容历史 fixture）
-_ATOMIC_EXECUTORS = {"domain-expert-biomed", "domain-expert-ai", "domain-expert-general"}
-EVIDENCE_PRODUCERS = {"domain-expert", "methodological-reviewer"} | _ATOMIC_EXECUTORS
 
 # ── 当前 result_envelope v2.4 常量（SSOT §2）──
 REQUIRED_FIELDS_V24 = ["agent_id", "task_id", "phase", "status", "confidence",
