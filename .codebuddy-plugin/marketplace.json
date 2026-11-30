@@ -4,12 +4,12 @@
     "name": "TZUVet",
     "email": "yzuvet@outlook.com"
   },
-  "description": "TZUVet 的 AI 专家团市场。当前收录：科研价值驱动研究编排团（八agent 科研编排）。",
+  "description": "TZUVet 的 AI 专家团市场。当前收录：科研价值驱动研究编排团（12 成员 · 7 角色科研编排）。",
   "plugins": [
     {
       "name": "research-orchestration-team",
       "source": "./",
-      "description": "Eight-agent cross-disciplinary research orchestration team with result_envelope v2.4 message protocol, five-role matrix, L1-L5 conflict arbitration, and harness-compliant 12-component runtime."
+      "description": "Twelve-agent cross-disciplinary research orchestration team with result_envelope v2.4 message protocol, seven-role matrix (orchestrator/analyzer/executor/reviewer/integrator/guardian/delivery), L1-L5 conflict arbitration, and harness-compliant 12-component runtime."
     }
   ]
 }

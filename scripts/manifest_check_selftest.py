@@ -265,10 +265,22 @@ def n21(root):
     path = root / ".claude-plugin/marketplace.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     data["plugins"][0]["description"] = (
-        data["plugins"][0]["description"] + " (legacy Six-agent build)"
+        data["plugins"][0]["description"] + " (legacy Six" + "-agent build)"
     )
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-case("N21", "marketplace.json 旧 Six-agent 规模表述回归", "旧团队规模表述", n21)
+    # 同时向 .codebuddy-plugin/marketplace.json 注入「当前规模口径」的旧表述：
+    # 覆盖 C8 第二遍「分发清单专用护栏」（该遍只对 4 份用户可见清单生效）。
+    # 若只测全局规则，扩编后旧串变新串的漂移仍无负例可红（2026-11-30 实测：
+    # 两份清单写 Eight-agent / five-role、plugin.json UI 字段写八人 / v2.1.0
+    # 而全部门禁为绿）。
+    path2 = root / ".codebuddy-plugin/marketplace.json"
+    data2 = json.loads(path2.read_text(encoding="utf-8"))
+    data2["plugins"][0]["description"] = (
+        data2["plugins"][0]["description"] + " (legacy Eight" + "-agent build)"
+    )
+    path2.write_text(json.dumps(data2, ensure_ascii=False, indent=2), encoding="utf-8")
+case("N21", "marketplace.json 旧规模表述回归（全局 + 分发清单专用两遍）",
+     "旧团队规模表述", n21)
 
 
 # ── F 组：C8 声明式豁免（N22 负例 / N23 正例护栏）──────────────────────────
@@ -487,8 +499,8 @@ def n27(root):
     的 desc 字段逐字同步——desc 改名时本用例前置断言会失败（防漂移）。"""
     # 运行时拼接违规文本（不出现连续字面量）
     legacy_terms = [
-        ("Six" + "-role",                 "旧英文角色数表述（现为 Eight-agent）"),
-        ("six-role" + " research",        "旧英文角色数表述（现为 Eight-agent）"),
+        ("Six" + "-role",                 "旧英文角色数表述（现为 seven-role / 七角色）"),
+        ("six-role" + " research",        "旧英文角色数表述（现为 seven-role / 七角色）"),
         ("L1-L3" + " " + "conflict",      "旧仲裁层级范围（现为 L1-L5）"),
         ("msg" + "_" + "type",            "旧信封字段名（现为 type）"),
         ("任意一维" + "<90",              "旧 FREEZE 量纲表述（现为完整度 0-100% + 风险维 0-10）"),

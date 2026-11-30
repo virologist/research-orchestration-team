@@ -147,23 +147,51 @@ def _head_has_exempt_marker(text: str) -> bool:
 FORBIDDEN_PATTERNS = (
     (r"三级[^，。；\n]{0,6}仲裁", "旧仲裁层级表述（现为五级仲裁）"),
     (r"六阶段", "旧状态机表述（现为八阶段）"),
-    (r"5\s*人协作", "旧团队规模表述（现为八人）"),
+    (r"5\s*人协作", "旧团队规模表述（现为十二人）"),
     # v2.2.0：team-lead 的 frontmatter description 曾长期停留在「v2.0 六人编排团」，
-    # 而 v2.1.0 起团队已是 8 人（3 个 atomic domain-expert）。旧串里带「编排团」
-    # 三字，与 README 版本史里合法的历史表述「v2.0.0 六人团队」区分开，避免误伤。
-    (r"六人编排团|6\s*人协作", "旧团队规模表述（现为八人）"),
+    # 而 v2.1.0 起团队已是 8 人（3 个 atomic domain-expert），v2.6.0 起 12 人。
+    # 旧串里带「编排团」三字，与 README 版本史里合法的历史表述「v2.0.0 六人团队」
+    # 区分开，避免误伤。
+    (r"六人编排团|6\s*人协作", "旧团队规模表述（现为十二人）"),
     # v2.2.0：两份 marketplace.json 的用户可见描述曾长期停留在「六agent /
-    # Six-agent」（v2.0 六人编制），与 v2.1.0 起 8 人编制矛盾。C8 走 rglob，
+    # Six-agent」（v2.0 六人编制），与当时的 8 人编制矛盾。C8 走 rglob，
     # 隐藏目录同样覆盖；用带连字符的精确串，避开历史审计文本里的 Six-role。
-    (r"六agent|Six-agent", "旧团队规模表述（现为八agent / Eight-agent）"),
-    (r"Six-role", "旧英文角色数表述（现为 Eight-agent）"),
-    (r"six-role research", "旧英文角色数表述（现为 Eight-agent）"),
+    (r"六agent|Six-agent", "旧团队规模表述（现为 Twelve-agent / 12 成员）"),
+    (r"Six-role", "旧英文角色数表述（现为 seven-role / 七角色）"),
+    (r"six-role research", "旧英文角色数表述（现为 seven-role / 七角色）"),
     (r"L1-L3\s*conflict", "旧仲裁层级范围（现为 L1-L5）"),
     (r"msg_type", "旧信封字段名（现为 type）"),
     (r"任意一维\s*<\s*90", "旧 FREEZE 量纲表述（现为完整度 0-100% + 风险维 0-10）"),
     (r"五项核心任务", "v1 遗留任务模型（现为三大任务 + 八阶段状态机）"),
     (r"5-task", "v1 遗留任务模型（现为三大任务 + 八阶段状态机）"),
     (r"example\.(com|org)", "占位邮箱 / URL，发布前必须替换"),
+)
+
+# ── C8 分发清单专用护栏（v2.6 后续轮次新增）─────────────────────────────────
+# 动机（2026-11-30 实测）：团队规模三次扩张（6→8→12）都出现「用户可见的分发
+# 清单描述未同步」——v2.2.0 修过六→八；v2.6.0 扩到 12 人后，两份
+# marketplace.json 仍写 Eight-agent / five-role，plugin.json 的 UI 字段
+# （displayDescription / defaultInitPrompt / quickPrompts）仍写「八人 / v2.1.0」，
+# 顶层描述还挂着已废弃的 ACP 协议。而 FORBIDDEN_PATTERNS 只能禁「当时已知的
+# 旧串」：扩编后旧串变成新串，就再没有任何门禁盯着它。
+# 为何不做成全局规则：「ACP」「五角色矩阵」在 README 版本史 / CHANGELOG /
+# LEARNING 审计记录里是合法的历史陈述，全局禁会误伤历史留痕。
+# 为何不解析数字自动比对：中文数字与「八阶段」「8 维评分」等既有量纲混排，
+# 自动抽取产生的假红风险高于收益；显式清单 + 维护约定更可控。
+# 维护约定：团队规模 / 角色矩阵 / 协议版本变更时，先改描述，再同步本清单
+# （与 FORBIDDEN_PATTERNS 同一套 desc 口径）。
+DISTRIBUTION_MANIFESTS = (
+    CODEBUDDY_MARKETPLACE,
+    CLAUDE_MARKETPLACE,
+    CODEBUDDY_MANIFEST,
+    CLAUDE_MANIFEST,
+)
+
+DISTRIBUTION_STALE_PATTERNS = (
+    (r"八agent|Eight-agent|eight-agent", "旧团队规模表述（现为 Twelve-agent / 12 成员）"),
+    (r"八人编排团|八人科研编排团|八人制", "旧团队规模表述（现为 Twelve-agent / 12 成员）"),
+    (r"five-role|五角色矩阵", "旧角色矩阵规模（现为 seven-role / 七角色）"),
+    (r"ACP\s*(?:通信)?协议|ACP protocol", "已废弃协议表述（现为 result_envelope v2.4）"),
 )
 
 # 契约章节标记：每个 agent MD 必须至少命中其一，用于固化「新成员不得裸奔入场」的不变式。
@@ -656,6 +684,22 @@ def check_c7_version(chk: Checker, manifests: dict) -> None:
         chk.fail(f"README 版本({declared}) 与 manifest version({actual}) 不一致")
 
 
+def _collect_offenders(
+    rel: Path, text: str, patterns: tuple[tuple[str, str], ...], offenders: dict[str, list[str]]
+) -> None:
+    """把 text 中命中的规则记进 offenders。
+
+    C8 的「通用废弃表述」与「分发清单专用口径」两遍扫描共用本函数，保证红灯
+    呈现格式（路径:行号 + 命中片段）完全一致，不在两处各写一套拼接逻辑。
+    """
+    for pattern, desc in patterns:
+        for hit in re.finditer(pattern, text):
+            line_no = text.count("\n", 0, hit.start()) + 1
+            offenders.setdefault(f"{pattern} → {desc}", []).append(
+                f"       {rel}:{line_no}  …{hit.group(0)}…"
+            )
+
+
 def check_c8_forbidden(chk: Checker) -> None:
     """C8 扫描废弃表述（硬编码白名单 + 头部声明式标记双路径豁免）。"""
     chk.section("C8 废弃表述扫描")
@@ -684,16 +728,29 @@ def check_c8_forbidden(chk: Checker) -> None:
             exempted += 1
             continue
         scanned += 1
-        for pattern, desc in FORBIDDEN_PATTERNS:
-            for hit in re.finditer(pattern, text):
-                line_no = text.count("\n", 0, hit.start()) + 1
-                offenders.setdefault(f"{pattern} → {desc}", []).append(
-                    f"       {rel}:{line_no}  …{hit.group(0)}…"
-                )
+        _collect_offenders(rel, text, FORBIDDEN_PATTERNS, offenders)
+
+    # 第二遍：分发清单专用口径护栏。只扫 4 份「用户直接可见」的清单（见常量
+    # DISTRIBUTION_MANIFESTS 注释），不与第一遍的全局规则混用——全局禁会误伤
+    # README 版本史与审计记录里的合法历史陈述。
+    for rel_str in DISTRIBUTION_MANIFESTS:
+        dist_path = chk.root / rel_str
+        if not dist_path.is_file():
+            continue
+        try:
+            text = dist_path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError) as exc:
+            # 与第一遍同口径：读不到就显式 FAIL，不能让专用护栏静默失效。
+            chk.fail(
+                f"分发清单无法读取，C8 专项护栏未生效：{rel_str}（{type(exc).__name__}）"
+            )
+            continue
+        _collect_offenders(Path(rel_str), text, DISTRIBUTION_STALE_PATTERNS, offenders)
 
     if not offenders:
         chk.ok(
-            f"未发现废弃表述（扫描 {len(FORBIDDEN_PATTERNS)} 条规则 / {scanned} 个文件，"
+            f"未发现废弃表述（扫描 {len(FORBIDDEN_PATTERNS)} 条通用规则 + "
+            f"{len(DISTRIBUTION_STALE_PATTERNS)} 条分发清单专用规则 / {scanned} 个文件，"
             f"{exempted} 个声明式豁免文件）"
         )
         return

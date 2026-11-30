@@ -1,7 +1,7 @@
 {
   "name": "research-orchestration-team",
   "version": "2.6.0",
-  "description": "Twelve-agent cross-disciplinary research orchestration team with ACP communication protocol, seven-role matrix (orchestrator/analyzer/executor/reviewer/integrator/guardian/delivery), L1-L5 conflict arbitration, harness-cognition framework and runtime reliability guards.",
+  "description": "Twelve-agent cross-disciplinary research orchestration team with result_envelope v2.4 message protocol, seven-role matrix (orchestrator/analyzer/executor/reviewer/integrator/guardian/delivery), L1-L5 conflict arbitration, eight-stage state machine and runtime reliability guards.",
   "author": {
     "name": "TZUVet",
     "email": "yzuvet@outlook.com"

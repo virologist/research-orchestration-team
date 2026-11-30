@@ -6,6 +6,16 @@
 
 > **代码库全量审计修复 + 2 项既有改动补入库**。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为、门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V10）**零变更**；门禁与 CI 计数不变（22 门禁 / 23 CI step）。版本号暂不递增，待下一次功能/修复发布统一升版。
 
+### Fixed — 分发清单成员口径统一 + C8 专项护栏（2026-11-30）
+
+团队规模三次扩张（6→8→12）均出现「用户可见的分发清单描述未同步」：v2.2.0 修过六→八，v2.6.0 扩到 12 成员后，两份 `marketplace.json` 仍写 `Eight-agent / five-role`，`.codebuddy-plugin/plugin.json` 的 UI 字段（`displayDescription` / `defaultInitPrompt` / `quickPrompts`）仍写「八人 / v2.1.0 ACP」，主理人 `agents/…team-lead.md` 的 frontmatter description 仍写「八人编排团 + ACP + 五角色矩阵」。GitHub 仓库可直接当 marketplace 添加，外部安装看到的是旧口径。
+
+- **描述修正**：4 份分发清单 + 主理人 frontmatter 统一为 **12 成员 / 7 角色 / result_envelope v2.4 / 八阶段状态机**；移除已废弃的 ACP 与无落地支撑的 `harness-cognition` 营销词（协议文档 §40 已明确 ACP v2.0 废弃）。
+- **C8 专项护栏**：`scripts/manifest_check.py` 新增 `DISTRIBUTION_MANIFESTS`（4 份用户可见清单）+ `DISTRIBUTION_STALE_PATTERNS`（4 条专用规则），C8 改两遍扫描——全局废弃表述 + 分发清单专用口径；抽出 `_collect_offenders` 共用函数统一红灯格式；读失败显式 FAIL 不静默失效。全局禁会误伤 README 版本史与审计记录里的合法历史陈述，故专用规则只作用于 4 份清单。
+- **负例覆盖**：`manifest_check_selftest.py` 的 N21 同时注入全局旧串（Six-agent）与「当前规模口径」旧串（Eight-agent），N27 的 desc 期望同步为 `seven-role / 七角色`；自测 **31/31** 通过。
+
+运行时科研逻辑、协议、评分口径、八阶段状态机、门禁语义与 CI 计数均零变更。校验：`manifest_check` **94/94**、`rot.py check` **22/22 ALL GREEN**。
+
 ### Fixed — 代码库全量审计 8 项（2026-11-29）
 
 审计范围 12,248 行 / 27 个 Python 文件 + CI + 33 份 Markdown + 9 份 JSON；功能损坏 0 项。修复后 `rot.py check` **22/22 ALL GREEN**。
