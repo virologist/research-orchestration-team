@@ -266,7 +266,9 @@ jobs:
         run: python3 scripts/sample_check.py --self-test
 
       - name: Feedback records and rule cap (F1-F8)
-        run: python3 scripts/rot.py feedback
+        run: |
+          python3 scripts/rot.py feedback
+          python3 tests/test_f7_confirmation_anchor.py
 
       - name: Documentation delta verification (V0-V10)
         run: |

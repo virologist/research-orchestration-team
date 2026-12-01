@@ -169,6 +169,9 @@ python3 tests/test_cross_layer_binding.py
 
 # 27. R4 V4 step↔gate 集合比对注入负例（7 条）：数量巧合盲区封堵
 python3 tests/test_v4_set_check.py
+
+# 28. F7 授权锚点护栏（7 条）：EX/TP 用户代裁审计路径——无锚点/类型不符/锚点不存在仍红
+python3 tests/test_f7_confirmation_anchor.py
 ```
 
 > `scripts/manifest_check.py` 的校验项为 C1–C13，全部为**硬失败**（`rc=1`）。

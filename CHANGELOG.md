@@ -6,6 +6,17 @@
 
 > **代码库全量审计修复 + 2 项既有改动补入库**。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为、门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V10）**零变更**；门禁与 CI 计数不变（22 门禁 / 23 CI step）。版本号暂不递增，待下一次功能/修复发布统一升版。
 
+### Docs — EX/TP 终审用户授权代裁 + F7 授权锚点护栏（2026-11-30）
+
+用户明示指令「EX 和 TP 的终审也帮我代裁一下」并经交互确认落地方式，授权锚点 `FB-20261130-01`（`feedback/RECORDS.jsonl`，type=single_request，status=人工确认通过）。
+
+- **代裁范围**：EX-01/02/03 作为样例范式、TP-1/2 语义质量依历史评估记录确认通过；各样例 §5 记录授权语、锚点、代裁与未代裁范围。`VERIFICATION-REPORT` §3.4 记录证据边界（TP 原始产出已清理，不冒充重读原文）。
+- **未代裁范围**：TP-3 止损价值判断（A10 + CK2 不可跳过）、A10/A11、CK1-3、ALIGN_ACK、L5 永久人工复核。本次代裁的是「样例作为范式是否成立」，不是替用户做价值决策。
+- **F7 护栏升级**：原「一刀切禁标人工确认通过」改为「须带 RECORDS 中 single_request + 人工确认通过 的真实锚点 id」；无锚点 / 锚点类型不符 / 锚点不存在仍 FAIL——AI 自盖人工章的防护不降，只开有据可查的审计路径。新增 `tests/test_f7_confirmation_anchor.py`（7/7 注入正/负例），挂进既有 CI step（`Feedback records and rule cap (F1-F8)`，step name 不变）。整包副本端到端注入无效锚点实测 `feedback` rc=1 / F7 BAD，证明护栏真红。
+- RULES.md / workmap.json 契约 / README / CONTRIBUTING 同步授权代裁路径与边界；收敛清单 §四更新四态。
+
+运行时科研逻辑、协议、评分口径、门禁语义与 CI step 计数零变更。校验：`rot.py feedback` F1–F8 ALL GREEN、F7 anchor 7/7、`rot.py check` 22/22 ALL GREEN。
+
 ### Fixed — 分发清单成员口径统一 + C8 专项护栏（2026-11-30）
 
 团队规模三次扩张（6→8→12）均出现「用户可见的分发清单描述未同步」：v2.2.0 修过六→八，v2.6.0 扩到 12 成员后，两份 `marketplace.json` 仍写 `Eight-agent / five-role`，`.codebuddy-plugin/plugin.json` 的 UI 字段（`displayDescription` / `defaultInitPrompt` / `quickPrompts`）仍写「八人 / v2.1.0 ACP」，主理人 `agents/…team-lead.md` 的 frontmatter description 仍写「八人编排团 + ACP + 五角色矩阵」。GitHub 仓库可直接当 marketplace 添加，外部安装看到的是旧口径。

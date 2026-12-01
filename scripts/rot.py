@@ -412,6 +412,43 @@ VALID_TYPES = {"tool_fix", "program_check", "accepted_example", "long_term_rule"
 VALID_STATUS = {"自动验证通过", "AI 评估通过", "人工确认通过", "尚未验证", "archived"}
 REQUIRED_FIELDS = ("id", "type", "source", "evidence", "conversion", "check", "status", "created")
 
+# ── F7 授权锚点护栏 ──────────────────────────────────────────────────────────
+# 原 F7 一刀切禁止认可样例状态行写「人工确认通过」，防的是 AI 自盖人工确认章。
+# 2026-11-30 用户明示授权代裁 EX/TP 后，需要一条「有据可查」的合法路径：
+#   状态行标人工确认通过时，必须携带一个 RECORDS.jsonl 里真实存在的
+#   single_request + 人工确认通过 记录 id（如 FB-20261130-01）。
+# 无锚点 / 锚点类型不符 / 锚点不存在仍 FAIL —— 原防护强度不降，只开了审计路径。
+CONFIRM_ANCHOR_RE = re.compile(r"FB-\d{8}-\d{2}")
+# 只读状态值的开头（沿用原 F7 语义）：正文里「未标人工确认通过」这类否定陈述
+# 不得被误判成已确认——必须状态值开头就是该标签才算。
+CONFIRMED_STATUS_RE = re.compile(r"^\*\*状态\*\*：\s*\*{0,2}人工确认通过([^\n]*)", re.M)
+
+
+def accepted_confirmation_errors(samples: list[tuple[str, str]], records: list[dict]) -> list[str]:
+    """F7 纯函数：校验样例「人工确认通过」状态是否有真实用户授权锚点。
+
+    - samples: [(样例文件名, 全文), ...]
+    - records: RECORDS.jsonl 解析后的记录列表
+    - 返回问题列表，空 = 合格。零 IO、可注入，供独立负例测试直接调用。
+    """
+    authorized = {
+        r.get("id") for r in records
+        if r.get("type") == "single_request" and r.get("status") == "人工确认通过"
+    }
+    errs: list[str] = []
+    for name, text in samples:
+        m = CONFIRMED_STATUS_RE.search(text)
+        if not m:
+            continue  # 状态值开头不是「人工确认通过」→ 原样放行，不算冒充
+        ids = set(CONFIRM_ANCHOR_RE.findall(m.group(1)))
+        if not ids:
+            errs.append(f"{name}: 状态行标人工确认通过但无授权锚点 id")
+        elif not (ids & authorized):
+            errs.append(
+                f"{name}: 授权锚点 {sorted(ids)} 不在 RECORDS 的 single_request/人工确认通过 记录中"
+            )
+    return errs
+
 
 def cmd_feedback(root: Path) -> int:
     """反馈记录完整性与规则膨胀检查（F1–F8）。"""
@@ -454,11 +491,12 @@ def cmd_feedback(root: Path) -> int:
     ex = sorted((root / "feedback/accepted").glob("*.md"))
     shape_ok = all(all(k in f.read_text(encoding="utf-8") for k in
                        ("来源与证据", "为什么算好", "可复跑", "状态")) for f in ex)
-    # 只检查「状态行是否被直接标为人工确认通过」；正文里出现「不标人工确认通过」不算冒充
-    no_fake = all(not re.search(r"^\*\*状态\*\*：\s*\*{0,2}人工确认通过",
-                                f.read_text(encoding="utf-8"), re.M) for f in ex)
-    ok &= ck_line(lines, "F7", len(ex) >= 3 and shape_ok and no_fake,
-                  f"认可样例 {len(ex)} 个、四段结构齐全、未冒充用户确认")
+    # F7：授权锚点校验（替代原「一刀切禁标」）。无锚点/锚点无效仍 FAIL，防护不降。
+    conf_errs = accepted_confirmation_errors(
+        [(f.name, f.read_text(encoding="utf-8")) for f in ex], recs
+    )
+    ok &= ck_line(lines, "F7", len(ex) >= 3 and shape_ok and not conf_errs,
+                  f"认可样例 {len(ex)} 个、四段结构齐全、人工确认均有真实授权锚点 {conf_errs or 'OK'}")
 
     ru = (root / "feedback/RULES.md").read_text(encoding="utf-8")
     ok &= ck_line(lines, "F8", all(k in ru for k in ("工具修复", "程序检查", "认可样例", "文字规则", "上限 24 条")),

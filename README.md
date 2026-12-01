@@ -99,7 +99,8 @@ research-orchestration-team/
 │   ├── test_state_runtime_sequencing.py            # 运行时序 / 终态污染 / 观测一致性 · 8 条
 │   ├── test_state_file_robustness.py               # 状态文件健壮性 / cp 编号 / 孤儿 tmp · 12 条
 │   ├── test_cross_layer_binding.py                 # #28 协议↔落盘跨层绑定契约（ADR-0028）· 8 条
-│   └── test_v4_set_check.py                        # R4 V4 step↔gate 集合比对注入负例 · 7 条
+│   ├── test_v4_set_check.py                        # R4 V4 step↔gate 集合比对注入负例 · 7 条
+│   └── test_f7_confirmation_anchor.py              # F7 授权锚点护栏（用户代裁审计路径）· 7 条
 ├── avatars/                                         # 14 张（12 成员 + 团队 + 保留的历史 domain-expert.png），随 git 分发
 ├── docs/
 │   ├── REDTEAM-REPORT.md                           # 红队审查报告（5 维度 · 缺陷 · 回归证据）
@@ -392,6 +393,7 @@ python3 tests/test_state_runtime_sequencing.py     # 运行时序 / 终态污染
 python3 tests/test_state_file_robustness.py        # 状态文件健壮性 / cp 编号 12 条（R7）
 python3 tests/test_cross_layer_binding.py          # #28 跨层绑定契约 8 条（ADR-0028）
 python3 tests/test_v4_set_check.py                 # R4 V4 step↔gate 集合比对负例 7 条
+python3 tests/test_f7_confirmation_anchor.py       # F7 授权锚点护栏 7 条（无锚点/类型不符/锚点不存在仍红）
 python3 skills/research-orchestration-workflow/scripts/state_io.py resume --help     # 状态持久化工具存在性自检
 python3 skills/research-orchestration-workflow/scripts/topic_scoring.py --topic probe \
   --originality 8 --feasibility 7 --value-density 9 --data-availability 7 \
