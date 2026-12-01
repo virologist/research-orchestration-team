@@ -6,6 +6,16 @@
 
 > **代码库全量审计修复 + 2 项既有改动补入库**。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为、门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V10）**零变更**；门禁与 CI 计数不变（22 门禁 / 23 CI step）。版本号暂不递增，待下一次功能/修复发布统一升版。
 
+### Docs — 永不代裁清单固化为 hard no-ask 规则（2026-12-01）
+
+用户明示指令「把 A10/A11/CK/L5 也写进规则，以后别再回头问」，将永久人工项从"惯例"升为**制度条款**：
+
+- **清单**：`A10`（价值取舍/止损结案）、`A11`（语义质量/文献真实性/审美）、`CK1`/`CK2`/`CK3`、`ALIGN_ACK`、`L5`（五级仲裁价值层）——永久由用户本人裁决。
+- **两条硬约束**：① 任何代裁授权语（含既往「EX/TP 终审帮我代裁」类指令）均不延伸覆盖这些项；② AI **不得请求代裁、不得发起「是否代裁」询问**（hard no-ask），终审直接标「尚未验证 / 待人工确认」并显式上呈。
+- 落点四处：`feedback/RULES.md` §三（清单全文，SSOT）、`workmap.json` `feedback.human_gate_no_ask` 契约、主理人 `agents/…team-lead.md` 硬底线、`agents/acceptance-reviewer.md` 注意事项。锚点机制（F7）仅适用于清单之外、用户明示授权的范围。
+
+运行时科研逻辑、协议、评分口径、门禁语义与 CI step 计数零变更。校验：workmap_check 18/18、manifest_check 94/94、feedback F1–F8、verify V0–V10 全绿。
+
 ### Docs — EX/TP 终审用户授权代裁 + F7 授权锚点护栏（2026-11-30）
 
 用户明示指令「EX 和 TP 的终审也帮我代裁一下」并经交互确认落地方式，授权锚点 `FB-20261130-01`（`feedback/RECORDS.jsonl`，type=single_request，status=人工确认通过）。

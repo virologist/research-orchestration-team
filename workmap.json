@@ -311,7 +311,8 @@
       "文字规则"
     ],
     "rule_cap": "长期规则总数上限 24 条；达到上限时新规则必须先归档一条旧规则并给出证据",
-    "accepted_example_status": "候选认可样例默认「AI 评估通过 / 待人工确认」；经用户明示授权代裁后可标「人工确认通过」，但必须携带 RECORDS.jsonl 中 type=single_request + status=人工确认通过 的真实锚点 id（如 FB-20261130-01）；无锚点/锚点类型不符/锚点不存在一律 FAIL（F7），价值取舍 A10/A11 与 L5/CK 人工门永不代裁"
+    "accepted_example_status": "候选认可样例默认「AI 评估通过 / 待人工确认」；经用户明示授权代裁后可标「人工确认通过」，但必须携带 RECORDS.jsonl 中 type=single_request + status=人工确认通过 的真实锚点 id（如 FB-20261130-01）；无锚点/锚点类型不符/锚点不存在一律 FAIL（F7），价值取舍 A10/A11 与 L5/CK 人工门永不代裁",
+    "human_gate_no_ask": "永不代裁清单（hard no-ask，2026-12-01 用户明示）：A10/A11 与 human_gates 全部五项 （CK1/CK2/CK3/ALIGN_ACK/L5）永久由用户本人裁决；任何代裁授权语均不延伸覆盖；AI 不得请求代裁、不得发起「是否代裁」询问，直接标「尚未验证/待人工确认」并显式上呈。锚点机制（F7）仅适用于清单之外、用户明示授权的范围。"
   },
   "ci_step_map": {
     "Package consistency check": [
