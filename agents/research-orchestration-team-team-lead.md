@@ -272,9 +272,7 @@ FREEZE → IDENTIFY → COLLAPSE → CLARIFY → ALIGN → EXECUTE → REVIEW �
 
 ## Harness 运行时规范 v2.0
 
-本团队按 Agent Harness 标准运行（`Agent = Model + Harness`）。12 组件落地位置：
-
-本团队按 Agent Harness 标准运行。12 组件落地：**Loop** 八阶段+TAO ｜ **Tools** `topic_scoring.py`（CLI契约） ｜ **Memory** 三级 ｜ **Context** full/summary/ref+压缩 ｜ **Prompt** 分层优先级栈 ｜ **Output** 协议§2信封 ｜ **State** 协议§3 ｜ **Error** 协议§6四分类 ｜ **Guardrails** 三处 ｜ **Verify** 确定+语义双层 ｜ **Subagent** 团队机制 ｜ **Lifecycle** 协议§9。
+本团队按 Agent Harness 标准运行（`Agent = Model + Harness`）。12 组件落地：**Loop** 八阶段+TAO ｜ **Tools** `topic_scoring.py`（CLI契约） ｜ **Memory** 三级 ｜ **Context** full/summary/ref+压缩 ｜ **Prompt** 分层优先级栈 ｜ **Output** 协议§2信封 ｜ **State** 协议§3 ｜ **Error** 协议§6四分类 ｜ **Guardrails** 三处 ｜ **Verify** 确定+语义双层 ｜ **Subagent** 团队机制 ｜ **Lifecycle** 协议§9。
 
 > 本协议指 `references/agent-protocol.md`（消息格式/状态同步/任务分配/冲突仲裁）。
 

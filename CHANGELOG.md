@@ -6,6 +6,17 @@
 
 > **代码库全量审计修复 + 2 项既有改动补入库**。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为、门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V10）**零变更**；门禁与 CI 计数不变（22 门禁 / 23 CI step）。版本号暂不递增，待下一次功能/修复发布统一升版。
 
+### Chore — 系统性诊断复核的静态清理与当前态计数校正（2026-12-02）
+
+本轮为诊断附带的安全修复，**运行时逻辑、门禁语义、CI step 数与人设文件名零变更**，7 文件 +12/−15：
+
+- **静态告警清零（4 处）**：`protocol_check.py` 删除未使用 `import json`、`host_guard.py` / `routing_eval.py` / `protocol_check.py` 各去掉 1 处无占位符 f-string 前缀。非 vendor 范围 `pyflakes` 由 4 项降为 0；vendor 3 项属跨包共享真源，不在本 thread 单方改动。
+- **当前态计数漂移（6 处）**：`README.md` 与 `agent-registry.md` 的 manifest selftest 30→**31**（N31 宿主接管放行）、manifest check 74→**94**、routing 39→**51**、R5 成员 8→**12**；历史版本段落（README 版本史、VERIFICATION-REPORT 零退化证明、LEARNING、harness 台账）按原口径保留不改写。
+- **文档一致性（2 处）**：`agent-registry.md` 的 N31 注明是正向回归而非破坏性负例；`team-lead.md` 删除重复的 Harness 组件说明句；`workmap.json.updated` 校正为 2026-12-02（无门禁读取该字段）。
+- **校验**：`pyflakes`（非 vendor）0 项；`manifest_check` 94/94、`routing_eval` 51/51、`workmap_check` 18/18、`feedback` F1–F8、`verify` V0–V10、protocol envelope 均 rc=0；全量 `rot.py check` **22/22 ALL GREEN**。
+
+> 结构性缺口只列清单不在此修：12 成员中的 4 个工程成员在 team-lead SOP 的直调表与 Workflow A/B/C 中无派单入口；协作规则「完整产出原文传递」与协议 §2「禁全量拷贝」冲突。二者会改变运行时协作行为，留用户审核。人工门（A10/A11/CK1-3/ALIGN_ACK/L5）照 hard no-ask 上呈，不询问、不代裁。
+
 ### Docs — 永不代裁清单固化为 hard no-ask 规则（2026-12-01）
 
 用户明示指令「把 A10/A11/CK/L5 也写进规则，以后别再回头问」，将永久人工项从"惯例"升为**制度条款**：

@@ -269,7 +269,7 @@ def run_guard(root: Path, check_only: bool = False) -> tuple[int, str]:
         report(root, {"event": "log_skip",
                       "timestamp": datetime.now().isoformat(timespec="seconds"),
                       "state": state,
-                      "reason": f"60 秒内已有成功修复，跳过重复修复（防回灌日志爆炸）"})
+                      "reason": "60 秒内已有成功修复，跳过重复修复（防回灌日志爆炸）"})
         return 0, "[host-guard] settings.json 异常但 60 秒内刚修复过，跳过重复修复"
 
     result = repair(root)

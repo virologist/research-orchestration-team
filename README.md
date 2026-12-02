@@ -155,7 +155,7 @@ research-orchestration-team/
 
 | 自测脚本 | 用例数 | 证明什么 |
 |----------|--------|----------|
-| `scripts/manifest_check_selftest.py` | **30** 条 | manifest / 资产 / 版本 / 术语（C8 全 13 条规则含 N27 批量回归）/ 市场清单 / settings.json / 成员 ID（含声明位互换 / 重复 ID / 目录删除 fail-closed）各类破坏都能被检出 |
+| `scripts/manifest_check_selftest.py` | **31** 条 | manifest / 资产 / 版本 / 术语（C8 全 13 条规则含 N27 批量回归）/ 市场清单 / settings.json / 成员 ID（含声明位互换 / 重复 ID / 目录删除 fail-closed）/ 宿主接管自愈（N31）各类破坏都能被检出 |
 | `scripts/harness_eval_selftest.py` | **14** 条 | H1–H12 每项设计检查被破坏时都能被检出 |
 | `scripts/routing_eval_selftest.py` | **12** 条 | R1–R6 各类路由破坏都能被检出（含 raw_probe 未归一化护栏，该护栏为准备阶段防自愈夹具掩盖真实缺陷，不计入用例数） |
 | `skills/research-orchestration-workflow/scripts/protocol_check_selftest.py` | **14** 条 | 协议三个 suite 的退出码链路与判定分支都真实有效（含 list 形态分支破坏 N10 / 流水线幽灵成员 N11） |

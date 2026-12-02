@@ -28,7 +28,6 @@ Usage:
 """
 
 import importlib.util
-import json
 import re
 import sys
 from pathlib import Path
@@ -1381,7 +1380,7 @@ def main():
             print(f"❌ 无法加载 state_io.PHASES（cp 清单动态化失败）: "
                   f"{type(exc).__name__}: {exc}", file=sys.stderr)
             failed += 1
-            print(f"  ❌ 合规回引：cp 清单动态化失败，未执行覆盖校验")
+            print("  ❌ 合规回引：cp 清单动态化失败，未执行覆盖校验")
             print()
             print(f"[rc] failed={failed} → {'PASS' if failed == 0 else 'FAIL'}")
             return 0 if failed == 0 else 1

@@ -37,7 +37,7 @@
      （WebFetch, WebSearch, Read, Grep, Glob, Write, Edit, Bash, Agent, Skill）之一，
      或以 `mcp__` 开头且后缀非空；行内出现「政策文件库」这类非工具名裸词即 FAIL。
 
-  R5 工具集合一致性（agents/*.md 全部 8 个成员 × 1 项，分级解析）
+  R5 工具集合一致性（agents/*.md 全部 12 个成员 × 1 项，分级解析）
      按 registry 是否有该成员的 `tools` 行分级：
      · atomic 成员（registry 有 tools 行，3 个）：与 registry tools 行集合双向相等，
        逻辑不变（见下方 R5 设计说明）。
@@ -727,7 +727,7 @@ def build_checks(
     if manifest is None:
         checks.append(Check(
             "R6", f"{r6_label}（SKIP）", True,
-            [f"R6 SKIP：未找到真实 MCP 清单（CI / git-clone 态），跳过真实性校验",
+            ["R6 SKIP：未找到真实 MCP 清单（CI / git-clone 态），跳过真实性校验",
              f"  探测顺序：① 环境变量 {MCP_MANIFEST_ENV} ② {MCP_MANIFEST_DEFAULT}；"
              f"SKIP 是环境性跳过 ≠ 门禁失败，安装态（清单可得）必须 PASS 才算完整覆盖",
              f"  涉及 {len(reg_mcp)} 个 mcp__ 工具名，未校验"],
