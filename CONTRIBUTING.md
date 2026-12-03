@@ -144,7 +144,7 @@ python3 skills/research-orchestration-workflow/scripts/topic_scoring.py --topic 
 # 19. 工作地图一致性 W1–W12（任务/阶段/依赖/工具/验收/地图与样例不漂移）
 python3 scripts/workmap_check.py -v
 
-# 20. 工作地图校验器注入式负例自测（7 组破坏，每组精确命中一个检查项）
+# 20. 工作地图校验器注入式负例自测（9 组破坏，每组精确命中一个检查项）
 python3 scripts/workmap_check.py --self-test
 
 # 21. 真实任务样例断言有效性自测（A1–A9 正例 PASS / 反例 FAIL）
@@ -153,7 +153,7 @@ python3 scripts/sample_check.py --self-test
 # 22. 反馈记录完整性 / 规则膨胀 / 认可样例状态（F1–F8）
 python3 scripts/rot.py feedback
 
-# 23. 文档 ↔ 仓库实际 全量差集（V0–V10，发布契约第 5 条的程序化实现）
+# 23. 文档 ↔ 仓库实际 全量差集（V0–V11，发布契约第 5 条的程序化实现）
 python3 scripts/rot.py selftest
 python3 scripts/rot.py verify
 
@@ -172,6 +172,20 @@ python3 tests/test_v4_set_check.py
 
 # 28. F7 授权锚点护栏（7 条）：EX/TP 用户代裁审计路径——无锚点/类型不符/锚点不存在仍红
 python3 tests/test_f7_confirmation_anchor.py
+
+# 29. 观测层 + spawn 账本 + token 语义（54 条，P0-1/P0-3）
+#    —— spawn 账本白名单 / 计划 vs 实到对账 / 跨团队产出归属 / tokens_used 未上报记 null /
+#       state_io status 只读无副作用（sha256 前后一致）
+python3 tests/test_observe_and_spawn_ledger.py
+
+# 30. 主理人路由覆盖率（5 条，P0-2）：12 成员 ID 在 team-lead 中均出现 >=2 次；
+#     四名工程成员已接入路由/Workflow；release-engineer 授权硬约束在位（禁自动 spawn）
+python3 tests/test_team_lead_member_coverage.py
+
+# 31. V11 计数一致性门禁注入式负例（P1-3）：证明「README 声明值 ↔ 脚本实测值」
+#     比对真的会红 —— 篡改数字 / 锚点失效 / 声明全删 / 注入不自洽值 四类失效模式全覆盖。
+#     含唯一一次真跑全量探针（约 100s），故排在清单末位。
+python3 tests/test_v11_count_check.py
 ```
 
 > `scripts/manifest_check.py` 的校验项为 C1–C13，全部为**硬失败**（`rc=1`）。

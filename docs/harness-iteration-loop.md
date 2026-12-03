@@ -530,6 +530,8 @@ evidence 表。CI 门禁 step 17→18（+State IO file robustness + checkpoint c
 | v2.5.6 已发布（本次） | **18**（纯文档补丁，无新增门禁 step） | 24 | 6 |
 | v2.5.7 已发布（本次） | **23**（+4 结构检查 +1 文档差集） | 29 | 6 |
 | v2.5.8 已发布（本次） | **23**（selftest 挂在既有 verify step 内，`- name:` 数不变） | 29 | 6 |
+| v2.6.0 已发布（本次） | **23**（v2.6.0 补齐工程保障四维成员，门禁 step 数不变） | 29 | 6 |
+| 观测层轮次（本次，未发布） | **25**（+Observe layer + spawn ledger + token semantics；+Lead routing coverage for 12 members） | 29 | 4 自动（YAML 内另含 Checkout / Setup Python 2 个 `- name:`） |
 
 平台 step 恒为 6 个：`Set up job` / `Checkout` / `Setup Python` / `Post Setup Python` / `Post Checkout` / `Complete job`，**不计入门禁 step**。
 

@@ -307,11 +307,29 @@ plan_execution:
 | 指标 | 含义 | 落盘键 | 推导 vs 上报 |
 |------|------|--------|-----------|
 | 成功率 | 每个任务类型的成功数 / 总数 | `metrics.success_rate` | **可推导**——由状态文件的成功/失败计数算出 |
-| 平均 tool call 次数 / 任务 | 工具调用频次 | `metrics.avg_tool_calls_per_task` | **仅上报**——脚本无从推断（调用记录分散在成员信封里），须主理人显式上报 |
+| 平均 tool call 次数 / 任务 | **工具调用**频次（≠ 轮次，见下方口径辨析） | `metrics.avg_tool_calls_per_task` | **仅上报**——脚本无从推断（调用记录分散在成员信封里），须主理人显式上报 |
 | 重试次数 / 任务 | 错误回流统计 | `metrics.retries_per_task` | **可推导**——由 `budget.failures` 算出 |
 | 失败时 next_actions 字段存在率 | 错误路径设计质量 | `metrics.next_actions_presence_rate` | **仅上报**——同上，脚本拿不到 `next_actions` 字段 |
 
 **未上报记 `null`，禁止编造**：4 个键中凡主理人未上报的，落盘一律为 `null`（不是 0、不是空串）。编造数值比缺失更危险——缺失会被发现，编造会被当真的用。
+
+**口径辨析：tool call ≠ 轮次（turn）**
+
+`avg_tool_calls_per_task` 是**工具调用次数**（一轮 assistant 回合内可发起多个 tool call），
+与 `budget.turns_used`（**轮次**，一次 assistant 回合计 1）量纲不同，不可互换：
+
+| 口径 | 含义 | 落盘位置 | 典型关系 |
+|------|------|----------|----------|
+| 轮次 turn | assistant 回合数 | `budget.turns_used` / `advance --turn N` | 计数单位小 |
+| 工具调用 tool call | 实际发起的工具调用次数 | `metrics.avg_tool_calls_per_task` | 通常 ≥ 轮次 |
+
+**历史教训（审计 R-2）**：某真实任务落盘 `avg_tool_calls_per_task=9`，恰等于同任务
+`turn=9` / `turns_used=9`，而该项目 LEARNING.md 记「约 75 次」——相差 8.3 倍。属**口径混用**
+（把轮次当工具调用上报），不是采集器故障。
+
+**处理纪律**：**不静默改数**。历史值原样保留（它是当时口径的事实记录，改掉即抹证据）。
+引用该指标时必须注明口径歧义。`finish` 时若 `--tool-calls` 严格小于 `turns_used`，
+脚本会打印告警并留痕 note，但**不阻断、不改数**（沿用 ADR-0022「降级不阻断」范式）。
 
 **上报方式**：`state_io.py finish --task-id <id> --workspace <ws> --tool-calls <n> [--next-actions-present | --next-actions-missing]`（可重复调用；后一次不带上报参数会**保留**上次已上报的真实值，不会擦成 `null`）。
 

@@ -4,7 +4,55 @@
 
 ## [Unreleased] - 2026-11-29
 
-> **代码库全量审计修复 + 2 项既有改动补入库**。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为、门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V10）**零变更**；门禁与 CI 计数不变（22 门禁 / 23 CI step）。版本号暂不递增，待下一次功能/修复发布统一升版。
+> **代码库全量审计修复 + 2 项既有改动补入库**。运行时科研产出逻辑、协议 result_envelope v2.4、评分口径、八阶段状态机行为、门禁语义（C1–C13 / H1–H12 / R1–R6 / V0–V11）**零变更**；门禁与 CI 计数因新增 2 条门禁而变（23 门禁 / 24 CI step → **24 门禁 / 25 CI step**）。版本号暂不递增，待下一次功能/修复发布统一升版。
+
+### Feat — 观测层闭环 + 门禁自派生 + V11 计数一致性（2026-12-03）
+
+按诊断复核报告逐条工程化落地。**运行时科研逻辑、协议信封、评分口径、八阶段状态机行为零变更**；5 新文件 + 12 文件修改（+1021 行新脚本/测试）。
+
+**P0-1 观测层三件套（补「写得出、读不回」根病）**
+
+- `scripts/observe.py`（新，251 行）：真实运行观测层——`scan_task()` 读单任务状态+产出+账本、`reconcile()` **计划 vs 实到**对账（计划成员从 COLLAPSE 阶段备注抽，抽不到返回空不猜）、`scan_workspace()` 跨任务汇总。**以 12 成员 ID 白名单**判定归属，他团成员计 `foreign_members` 只读不改（实测 4 工作区 58 任务目录 / 90 成员产出文件 / 14 agent ID，ROT 仅 8 文件 3 名）。
+- `scripts/log_spawn.py`（新，117 行）：spawn 账本生产端，每次成员调用落 `spawn_manifest.jsonl`；member / task_id 双白名单校验；装配产物缺失仍留痕（`spawn_file` 标「(缺失!)」），rc=3 不静默丢事件。
+- `rot.py observe` 子命令（新）：`--workspace` 必填、`--task-id` 可选、`--json` 落盘；工作区/任务不存在 rc=2 并提示「真实运行产物落在项目工作区，不在专家包内」；缺 metrics 或计划未交付 rc=1 并列 `gaps`（**不补造数值**）。
+- 实测闭环：T-20261127-004 上 `state_io status` 连续两次调用后 `_state.json` sha256 完全一致（零副作用）；`observe` 独立还原「计划 6 / 实到 2 / 5 项未交付」，与人工审计数字一致。
+
+**P0-3 token 口径修正（未上报 ≠ 0）**
+
+- `state_io.py`：`budget.tokens_used` 默认由 `0` 改为 `null`（旧文件里的 `0` 归一为 `null`），使 registry「未上报记 null，禁止用 0 冒充」的纪律从 4 metrics 外溢到 budget 维度。新增 `_fmt_tokens()` / `_tokens_exceeded()`——未上报显示 `null` 且**不触发**预算告警（缺采集不等于触顶），避免 `None >= int` 抛 TypeError。
+- 新增只读 `state_io status` 子命令：**绝不 `save_state`、绝不写 notes、绝不触发熔断**；支持 `--json` 供机器消费；返回 `budget` / `metrics` / `checkpoint_count` / `note_count`。
+
+**P0-2 工程成员接线（治「定义了但无派单入口」）**
+
+- `team-lead.md`：`reliability-engineer` / `consistency-auditor` / `acceptance-reviewer` / `release-engineer` 四名工程成员接入单 Agent 直调路由表 + Workflow A/B/C 全阶段。**授权硬约束**：Phase 4 仅在管家节点明确授权后触发，**禁止自动 spawn**、禁止未授权即打 tag / 推送 / 上传资产。
+- `tests/test_team_lead_member_coverage.py`（新，5 条）：12 成员 ID 在 team-lead 中各出现 ≥2 次；四名工程成员在路由或 Workflow 有派单条目；授权语 + 禁自动 spawn 双在位。含 2 组注入（抹掉成员引用 / 删掉授权约束）证明判定真红。
+
+**P1-3 V11 计数一致性门禁（治「计数只靠人记」）**
+
+- `rot.py` 新增 `v11_count_check()`：8 个脚本探针（routing / protocol 三套 / 四个 selftest）+ members + ci_steps，共 10 项。**实测值 ↔ README 声明值**逐项比对，只在「门禁体系现状」与「健康检查」区块内比对（版本历史段旧数字豁免，FM-R1-04 同族：断言前提需先界定范围）。
+- `tests/test_v11_count_check.py`（新，22 条）：A 正例覆盖 10 探针 / B 注入篡改必红（5 组）/ C 失效模式护栏（README 空、锚点失效、声明全删均不得假绿）/ D 注入口不可滥用（`n≠m` 自洽与 README 比对两道关，防测试后门变生产绕过路径）。
+- **修出 1 个真 P1**：原 `protocol_st` 探针模板是裸 `"{0}/{1}"`，无上下文锚定——删掉 protocol 自己的 `14/14` 后会误命中 harness selftest 的同形数字 → **假绿**。四个 selftest 探针模板全部改为带脚本名/独有措辞的专属模板，B4 用例由「误判绿」转为精确判红。
+
+**P1-4 tool call ≠ 轮次口径辨析（不静默改数）**
+
+- `agent-registry.md` + `state_io.py` 双处写明两口径量纲不同（一轮 assistant 回合可发多个 tool call，故 tool call 数通常 ≥ 轮次）。历史落盘 `avg_tool_calls_per_task=9` 恰等于同任务 `turn=9`，而该项目记「约 75 次」（差 8.3 倍）属**口径混用**，原值保留作事实记录，改掉即抹证据。
+- 三条实现保险：重复 `finish` 不带参数**保留**上次已上报真值（不擦成 null）；`METRIC_KEYS` 契约校验偏离时告警留痕不阻断；`--tool-calls < turns_used` 打印口径可疑告警 + 留痕 note，**已按原值落盘、不改数**。
+
+**B-1 上下文传递口径冲突裁断**
+
+- `team-lead.md` 协作规则第 2 条与「上下文治理」节显式裁断：**同一约束，不是两条相反规则**——「完整传递」指**可达性完整**（下游靠落盘路径 + `state://cp-*` 指针能取到全部上游产出），不是**字面拷贝完整**（把全文塞进消息）。权威源为 `references/agent-protocol.md` §2：`context_ref` 一般情形为 `full/summary/ref` 引用，`HANDOFF` 信封必填且 `pointer` 须覆盖全部 `state://cp-*`。**一律给路径与指针，不贴全文**。
+
+**W9 改为派生式校验（消除魔数漂移源）**
+
+- `workmap_check.py` 原 W9 硬编码 `len(static) == 18`：每加一条门禁都要手改魔数，漏改即红、改错即绿——与「团队规模 6→8→12 三次漏同步分发描述」同族病。改为 `_expected_gate_names()` 用 **AST 零执行**从 `rot.py` 的 `GATES ∪ OUTSIDE_GATES` 派生期望集合，与 workmap 登记的 static+structural+documentation 全集双向比对（分组只表达门禁性质，不表达子集关系，故三组合并比对）。
+- `rot.py` 新增 `OUTSIDE_GATES` 登记 check 流之外的独立门禁（`rot_verify`），使「门禁全集」在一处可派生，不再出现「workmap 登记了但代码里查不到」的幽灵门禁。
+- 自测从 7 组扩到 **9 组**，新增「门禁漏登记」「幽灵门禁」两条负例，均精确命中 W9。
+
+**校验与计数**
+
+- `rot.py check` **24/24 ALL GREEN**（20 静态 + 4 结构；0 未通过 / 0 尚未验证，逐条独立 rc）。
+- `rot.py verify` **V0–V11 ALL GREEN**；`workmap_check` W1–W12 19 项通过；`workmap_check --self-test` 9/9；`tests/test_v11_count_check.py` 22/22；`tests/test_observe_and_spawn_ledger.py` 54/54；`tests/test_team_lead_member_coverage.py` 5/5。
+- CI 有效门禁 step **23 → 25**（+Observe layer/P0-1·P0-3、+Lead routing coverage/P0-2）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），运行时 run 总 step **29**（+4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。`ci_step_map` 25 条 ≡ CI 有效 step 25 个 ≡ 门禁全集 25 条，V4 双向集合断言通过。
 
 ### Chore — 系统性诊断复核的静态清理与当前态计数校正（2026-12-02）
 

@@ -17,6 +17,7 @@ workmap_check.py — 工作地图一致性校验器（W1–W12）
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -40,6 +41,73 @@ def find_root(start: Path | None = None) -> Path | None:
 def load(root: Path) -> dict:
     p = root / "workmap.json"
     return json.loads(p.read_text(encoding="utf-8"))
+
+
+def _expected_gate_names(root: Path) -> set[str] | None:
+    """从 rot.py 的 GATES / OUTSIDE_GATES 注册表派生「应登记的门禁名集合」。
+
+    用 AST 字面量读取，**零执行**——不 import rot.py（避免其模块级代码与
+    workmap_check 形成递归），也不跑任何门禁逻辑。读取失败返回 None，
+    交由调用方判红（缺注册表 = 无法验证一致性，不能静默放行）。
+
+    GATES 形态：list[tuple[str, list[str], int]]，取每项第 0 个元素即门禁名。
+
+    注意：GATES 元素里含 f-string（如 f"{S}/protocol_check.py"），整个列表
+    无法 literal_eval。故逐项取每个 tuple 的第 0 个元素单独求值——那是纯字符串
+    常量，不受 f-string 影响。
+
+    OUTSIDE_GATES 是 check 流之外的独立门禁（各有独立 CI step / 子命令），
+    同样属于「应登记的门禁全集」，一并纳入派生。
+    """
+    rot = root / "scripts" / "rot.py"
+    if not rot.is_file():
+        return None
+    try:
+        tree = ast.parse(rot.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return None
+    names: set[str] = set()
+    found_gates = False
+    for node in tree.body:
+        # GATES / OUTSIDE_GATES 是带类型注解的赋值（`X: list[...] = [...]`），
+        # AST 形态是 AnnAssign 而非 Assign——两种都要认，否则整表读不到。
+        if isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+            value = node.value
+        elif isinstance(node, ast.Assign):
+            targets = list(node.targets)
+            value = node.value
+        else:
+            continue
+        tnames = {t.id for t in targets if isinstance(t, ast.Name)}
+        if not isinstance(value, (ast.List, ast.Tuple)):
+            continue
+        if "GATES" in tnames:
+            found_gates = True
+            for item in value.elts:
+                if not isinstance(item, (ast.Tuple, ast.List)) or not item.elts:
+                    return None
+                try:
+                    name = ast.literal_eval(item.elts[0])
+                except (ValueError, TypeError):
+                    return None
+                if not isinstance(name, str):
+                    return None
+                names.add(name)
+        elif "OUTSIDE_GATES" in tnames:
+            try:
+                outside = ast.literal_eval(value)
+            except (ValueError, TypeError):
+                return None
+            if not isinstance(outside, (list, tuple, set)):
+                return None
+            for name in outside:
+                if not isinstance(name, str):
+                    return None
+                names.add(name)
+    if not found_gates:
+        return None
+    return names or None
 
 
 def check(root: Path, verbose: bool = False) -> tuple[list[str], list[str]]:
@@ -164,10 +232,34 @@ def check(root: Path, verbose: bool = False) -> tuple[list[str], list[str]]:
        "每个任务至少一条自动验收，且存在显式人工项")
 
     # W9 gates 注册
+    #
+    # 原实现硬编码 `len(static) == 18`：每新增一条门禁都要手改这个魔数，漏改即红，
+    # 改错即绿——是典型的「隐性漂移源」（与团队规模 6→8→12 三次漏同步同族）。
+    # 改为从 rot.py 的 GATES 注册表**派生**期望值：workmap.json 登记的门禁全集
+    # （static + structural + documentation）必须与统一 CLI 实际注册的门禁名集合
+    # 完全一致（无遗漏、无幽灵、无重复）。分组只表达「门禁性质」，不表达子集关系，
+    # 故按三组合并比对而非只比 static。
+    # 这样「加门禁」只改 rot.py 一处，workmap.json 由本断言兜住一致性。
     gates = d.get("gates", {})
     static = gates.get("static", [])
-    ck("W9", len(static) == 18 and len(set(static)) == 18,
-       f"静态门禁 18 条且无重复 ({len(static)})")
+    registered_all = (set(static)
+                       | set(gates.get("structural", []))
+                       | set(gates.get("documentation", [])))
+    expected_all = _expected_gate_names(root)
+    if expected_all is None:
+        ck("W9", False, "无法从 rot.py 读取 GATES 注册表（rot.py 缺失或不可解析）")
+    else:
+        ck("W9", len(static) == len(set(static))
+           and len(gates.get("structural", [])) == len(set(gates.get("structural", [])))
+           and len(gates.get("documentation", [])) == len(set(gates.get("documentation", []))),
+           f"三组门禁各自无重复 (static {len(static)} / "
+           f"structural {len(gates.get('structural', []))} / "
+           f"documentation {len(gates.get('documentation', []))})")
+        ck("W9", registered_all == expected_all,
+           f"登记门禁全集与 rot.py 注册表一致 "
+           f"(workmap {len(registered_all)} / rot.py {len(expected_all)})"
+           + (f" 差集 {sorted(registered_all ^ expected_all)}"
+              if registered_all != expected_all else ""))
     ck("W9", bool(gates.get("structural")) and bool(gates.get("documentation"))
        and gates.get("task_samples") == ["T1", "T2", "T3"],
        "结构/文档/样例三组门禁已登记")
@@ -228,6 +320,10 @@ def self_test(root: Path) -> int:
         ("W4 工具路径不存在", "badtool", lambda d: d["phases"][0].update(tool="scripts/NO_SUCH.py"), "W4"),
         ("W6 规则缺检查", "nocheck", lambda d: d["acceptance_rules"][1].update(check=None), "W6"),
         ("W7 任务引用不存在阶段", "badphase", lambda d: d["tasks"][0].update(phases=["P1", "PX"]), "W7"),
+        ("W9 门禁漏登记", "badspec",
+         lambda d: d["gates"]["static"].pop(), "W9"),
+        ("W9 幽灵门禁", "ghostgate",
+         lambda d: d["gates"]["static"].append("ghost_gate_never_implemented"), "W9"),
         ("W10 人读视图 ID 缺失", "baddoc", None, "W10"),
         ("W11 转化优先级被改", "badfb", lambda d: d["feedback"].update(conversion_order=["文字规则"]), "W11"),
         ("W12 样例断言与地图漂移", "badcase", None, "W12"),
@@ -240,6 +336,7 @@ def self_test(root: Path) -> int:
         base.mkdir()
         (base / ".codebuddy-plugin").mkdir()
         for rel in ["workmap.json", "WORKMAP.md", "test-prompts.json", "scripts/sample_check.py",
+                    "scripts/rot.py",
                     "skills/research-orchestration-workflow/scripts/state_io.py",
                     "skills/research-orchestration-workflow/scripts/topic_scoring.py",
                     "scripts/assemble_spawn_prompt.py"]:

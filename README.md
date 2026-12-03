@@ -28,7 +28,12 @@
 | 领域专家 · 通识（atomic）| 博域闻·通识 | 统计/教育/管理/政策/研究设计检索与方法学核查 |
 | 方法学复评官 | 严复回（Yan Fuhui）| GRADE 证据等级审查、方法学合规、复评四项决策 |
 | 整合者 | 顾合璧（Gu Hebi）| 多源融合、L1-L5 冲突仲裁、共识矩阵、综合汇编 |
+| 可靠性工程师 | 石衡固（Shi Henggu）| 守护者 · 运行期稳定性、外部状态漂移诊断（内部缺陷/外部接管/环境噪声三态）、自愈四件套、门禁漂移取证（全阶段常驻，不改门禁语义）|
+| 一致性审计员 | 查同轨（Zha Tonggui）| 审查者 · 文档↔仓库↔资产差集、成员五处一致、版本口径、发布前口径审计（只查不改）|
+| 验收评审员 | 贾明衡（Jia Mingheng）| 审查者 · 四态纪律、语义质量归集、价值裁决清单、人工确认项整理（REVIEW 终审，不代裁）|
+| 发布运维工程师 | 路畅安（Lu Chang'an）| 交付者 · 发布链执行、三源同步、八处一致核验、回滚台账（**管家节点授权后**）|
 
+> **共 12 名成员**（1 主理人 + 11 成员，含 v2.6.0 补齐的工程保障四维：交付者 / 守护者 / 审查者 / 审计员）。
 > v2.1.0 起原单一 `domain-expert` 拆为 3 个 atomic subagent（biomed / ai / general），由主理人按领域标签 fan-out 调度。路由单一事实源见 `skills/research-orchestration-workflow/references/agent-registry.md`。
 
 ## 核心工作流：八阶段状态机
@@ -85,9 +90,11 @@ research-orchestration-team/
 │   ├── routing_eval.py                             # v2.2.0 路由结构一致性评估 R1–R6
 │   ├── routing_eval_selftest.py                    # v2.2.0 路由注入式负例自测（12 条 · 含 raw_probe 未归一化护栏）
 │   ├── test_phase_normalization.py                 # 阶段名归一化自测 · 26 条
-│   ├── rot.py                                      # ★ 统一 CLI：check / verify / selftest / sample / feedback / roadmap / report
+│   ├── rot.py                                      # ★ 统一 CLI：check / verify / selftest / sample / feedback / roadmap / report / observe
 │   ├── host_guard.py                               # ★ 宿主接管看门狗：检测宿主反复删除的包根 settings.json → 自动修复 → 证据落盘（--self-test 4 用例）
-│   ├── workmap_check.py                            # ★ 工作地图一致性校验 W1–W12（含注入式负例自测）
+│   ├── workmap_check.py                            # ★ 工作地图一致性校验 W1–W12（含注入式负例自测 9 组）
+│   ├── observe.py                                  # ★ 真实运行观测：计划 vs 实到对账 + 4 metrics 采集情况（跨团队产出归属可区分）
+│   ├── log_spawn.py                                # ★ spawn 账本生产端：每次成员调用落 spawn_manifest.jsonl（成员/任务白名单校验）
 │   └── sample_check.py                             # ★ 真实任务样例结构化断言 A1–A9（含正/反例自测）
 ├── vendor/shared-core/                              # 联邦共享件兜底副本 + VENDOR.json 清单
 ├── tests/
@@ -100,7 +107,10 @@ research-orchestration-team/
 │   ├── test_state_file_robustness.py               # 状态文件健壮性 / cp 编号 / 孤儿 tmp · 12 条
 │   ├── test_cross_layer_binding.py                 # #28 协议↔落盘跨层绑定契约（ADR-0028）· 8 条
 │   ├── test_v4_set_check.py                        # R4 V4 step↔gate 集合比对注入负例 · 7 条
-│   └── test_f7_confirmation_anchor.py              # F7 授权锚点护栏（用户代裁审计路径）· 7 条
+│   ├── test_f7_confirmation_anchor.py              # F7 授权锚点护栏（用户代裁审计路径）· 7 条
+│   ├── test_observe_and_spawn_ledger.py            # P0-1/P0-3 观测层 + spawn 账本 + token 语义 · 54 条
+│   ├── test_team_lead_member_coverage.py           # P0-2 主理人路由覆盖率（12 成员接线 + 授权硬约束）· 5 条
+│   └── test_v11_count_check.py                     # P1-3 V11 计数一致性门禁注入式负例（不得假绿）· 21 条
 ├── avatars/                                         # 14 张（12 成员 + 团队 + 保留的历史 domain-expert.png），随 git 分发
 ├── docs/
 │   ├── REDTEAM-REPORT.md                           # 红队审查报告（5 维度 · 缺陷 · 回归证据）
@@ -140,7 +150,7 @@ research-orchestration-team/
 
 ## 门禁体系现状
 
-本包的门禁分四层：**正向校验器**（干净仓库应全绿）、**注入式负例自测**（证明校验器不是永远返回 0）、**联邦防漂移门禁**（防 vendor 副本被静默改写）、**工作系统结构检查**（v2.5.7 新增，防「操作说明与真实工具/文档/样例脱节」）。CI 共 **23 个门禁 step**（18 静态 + 4 结构检查 + 1 文档差集）+ 6 个平台 step = 29 总 step。
+本包的门禁分四层：**正向校验器**（干净仓库应全绿）、**注入式负例自测**（证明校验器不是永远返回 0）、**联邦防漂移门禁**（防 vendor 副本被静默改写）、**工作系统结构检查**（v2.5.7 新增，防「操作说明与真实工具/文档/样例脱节」）。CI 共 **25 个门禁 step**（20 静态 + 4 结构检查 + 1 文档差集）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），运行时 run 总 step **29**（另 +4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。
 
 ### 第一层 · 正向校验器（4 套）
 
@@ -148,7 +158,7 @@ research-orchestration-team/
 |--------|--------|--------|
 | `scripts/manifest_check.py` | **C1–C13** | 双 manifest 对等 / 资产完整性 / 版本一致 / 废弃表述扫描 / 契约章节 / frontmatter 结构 / 成员 ID 五处一致性 / Team settings.json |
 | `scripts/harness_eval.py` | **H1–H12** | Harness Engineering 12 项设计模式（路由单一事实源、Loop 硬停止、per-step verification、失败熔断等）退化 |
-| `scripts/routing_eval.py` | **R1–R6** | 路由结构一致性：成员集合 / 触发词 / 条目结构 / 工具名形态 / 工具集合双向相等 / 真实 MCP 清单对照（R6 需真实 MCP 清单，CI/git-clone 态显式 SKIP 且不计 FAIL） |
+| `scripts/routing_eval.py` | **R1–R6**（实测 **51** 项） | 路由结构一致性：成员集合 / 触发词 / 条目结构 / 工具名形态 / 工具集合双向相等 / 真实 MCP 清单对照（R6 需真实 MCP 清单，CI/git-clone 态显式 SKIP 且不计 FAIL） |
 | `skills/research-orchestration-workflow/scripts/protocol_check.py` | **三个 suite** | 协议合规：信封 **37** / 冲突仲裁 **5** / 集成仿真 **10**（含流水线成员真值源断言） |
 
 ### 第二层 · 注入式负例自测（4 套）+ 阶段名归一化自测（1 套）+ 运行时护栏（5 套）
@@ -171,6 +181,8 @@ research-orchestration-team/
 
 另有 `tests/test_state_file_robustness.py`（**12** 条，R7）：状态文件结构健壮性——合法 JSON 但缺关键字段一律 rc=3 且逐条指名字段、不静默重建、被拒后状态文件逐字节未变；触顶文案归属告警层；cp 编号必须等于阶段序号且不可复用、marker 每次重写；SIGKILL 留下的已确认孤儿 tmp 被清理。4 组注入破坏实验证明会红。
 
+另有 `tests/test_observe_and_spawn_ledger.py`（**54** 条，P0-1/P0-3）：观测层闭环——spawn 账本白名单校验、计划 vs 实到对账、跨团队产出归属区分（ROT 12 成员 ID 白名单 vs 他团产出）、`tokens_used` 未上报记 null（禁止用 0 冒充未上报）、`state_io status` 只读无副作用（连续两次调用后状态文件 sha256 一致）。自包含夹具（临时目录现造，不依赖本机私有环境）。
+
 ### 第三层 · 联邦防漂移门禁（1 套）
 
 | 门禁 | 检查项 | 防什么 |
@@ -181,15 +193,15 @@ research-orchestration-team/
 
 | 检查 | 内容 | 防什么 |
 |------|------|--------|
-| `scripts/workmap_check.py` | **W1–W12**：阶段依赖无环 / 工具路径存在 / 每条验收条件有程序检查或显式交人工 / 地图与人读视图、样例断言不漂移 | 工作地图退化为又一纸说明 |
-| `--self-test` | 7 组注入破坏，每组精确命中一个检查项 | 校验器永远返回 0 |
+| `scripts/workmap_check.py` | **W1–W12**：阶段依赖无环 / 工具路径存在 / 每条验收条件有程序检查或显式交人工 / 地图与人读视图、样例断言不漂移 / **门禁登记集合与 `rot.py` 注册表双向相等（W9 由魔数改为派生）** | 工作地图退化为又一纸说明 |
+| `--self-test` | 9 组注入破坏，每组精确命中一个检查项 | 校验器永远返回 0 |
 | `scripts/sample_check.py --self-test` | 9 条断言正例 PASS / 反例 FAIL | 断言形同虚设 |
 | `scripts/rot.py feedback` | **F1–F8**：反馈记录字段 / 承接检查真实存在 / 长期规则上限 / 认可样例未冒充用户确认 | 规则无限膨胀、口头已修复 |
 | `scripts/host_guard.py --check` | 宿主接管检测：包根 settings.json 缺失 / 损坏 / 健康三态判定（`--self-test` 4 用例；`rot.py check` 前置自动修复，C12 缺失时亦自愈） | 宿主（ExpertPluginService）分钟级反复删除 settings.json 导致 C12 连锁判红（11-15 / 11-16 实测 5+ 次） |
 
-另有 `scripts/rot.py verify`（**V0–V10**）：把 README 发布契约第 5 条「全量文档差集核对」变成程序检查，逐项比对 `tests/`、`scripts/`、CI step、四处版本、版本历史顺序、状态文件、LEARNING 回流、提交前清单——根治 FM-R2-07 的累计型文档滞后；V0 额外校验统一 CLI 的慢门禁超时策略未被削弱。配 `scripts/rot.py selftest`（4 组注入式负例）证明 V0 会红。
+另有 `scripts/rot.py verify`（**V0–V11**）：把 README 发布契约第 5 条「全量文档差集核对」变成程序检查，逐项比对 `tests/`、`scripts/`、CI step、四处版本、版本历史顺序、状态文件、LEARNING 回流、提交前清单——根治 FM-R2-07 的累计型文档滞后；V0 额外校验统一 CLI 的慢门禁超时策略未被削弱。配 `scripts/rot.py selftest`（4 组注入式负例）证明 V0 会红。
 
-> 统一入口：`python3 scripts/rot.py check` 一条命令跑完 22 条门禁（18 静态 + 4 结构），`rot.py verify` 单独跑文档差集（CI 第 23 个门禁 step）；逐条独立取 rc，把**检查对象 / 结果 / rc / 耗时 / 证据尾行**落盘到 `.harness-runs/verify/latest.json`。`--fast` 跳过的项标「尚未验证」，**不计入通过**。
+> 统一入口：`python3 scripts/rot.py check` 一条命令跑完 24 条门禁（20 静态 + 4 结构），`rot.py verify` 单独跑文档差集（CI 第 25 个门禁 step）；逐条独立取 rc，把**检查对象 / 结果 / rc / 耗时 / 证据尾行**落盘到 `.harness-runs/verify/latest.json`。`--fast` 跳过的项标「尚未验证」，**不计入通过**。
 
 ### 为什么必须有注入式负例
 
@@ -351,11 +363,12 @@ claude --plugin-dir ./research-orchestration-team
 5. **全量文档差集核对（v2.5.6 起，FM-R2-07 根治项）**：逐项比对 `tests/` 真实文件清单 ↔ README 结构树 ↔ 门禁体系现状 ↔ CONTRIBUTING 提交前必跑清单；CI workflow 的 `- name:` 清单 ↔ 本地命令清单；用例数 ↔ CHANGELOG 回归证据表；版本历史段顺序；状态文件 `docs/harness-iteration-loop.md` §10.1 的入口轮次与 §10 章节编号；`LEARNING.md` 的 Task 记录最新轮次。**若已发布 tag 的资产内文档滞后，不改该 tag / 不重打包，改发纯文档补丁版**。
 
 ```bash
-# 1. 统一入口（推荐）：一条命令跑完 22 条门禁并落盘结构化证据
-python3 scripts/rot.py check       # 22 条门禁 + 结构化证据
-python3 scripts/rot.py verify      # 文档差集 V0–V10
+# 1. 统一入口（推荐）：一条命令跑完 24 条门禁并落盘结构化证据
+python3 scripts/rot.py check       # 24 条门禁 + 结构化证据
+python3 scripts/rot.py verify      # 文档差集 V0–V11
 python3 scripts/rot.py selftest    # 超时策略注入式负例
 python3 scripts/rot.py feedback    # 反馈记录 F1–F8
+python3 scripts/rot.py observe --workspace <项目根>   # 真实运行观测：计划 vs 实到对账 + 4 metrics 采集情况
 
 # 2. 在 canonical 仓库推送
 cd ~/.workbuddy/plugins/marketplaces/my-experts/plugins/research-orchestration-team
@@ -374,16 +387,16 @@ git rev-parse HEAD    # 确认与 remote master 一致
 # 3. 健康检查（本地跑全部校验脚本 + 官方校验器）
 cd ~/.workbuddy/plugins/marketplaces/my-experts/plugins/research-orchestration-team
 python3 scripts/manifest_check.py                 # C1–C13，含成员 ID 一致性与 Team settings.json
-python3 scripts/manifest_check_selftest.py        # 注入式负例
+python3 scripts/manifest_check_selftest.py        # 注入式负例自测：31/31 条行为均符合预期
 python3 scripts/harness_eval.py                   # H1–H12（根定位已改为 __file__，任意目录可调）
-python3 scripts/harness_eval_selftest.py          # harness 注入式负例
-python3 scripts/routing_eval.py                   # 路由结构一致性 R1-R6（R6 需真实 MCP 清单，CI 态显式 SKIP）
-python3 scripts/routing_eval_selftest.py          # 路由注入式负例自测
+python3 scripts/harness_eval_selftest.py          # harness 注入式负例自测：14/14 条行为均符合预期
+python3 scripts/routing_eval.py                   # 路由结构一致性 R1-R6：51/51 PASS（R6 需真实 MCP 清单，CI 态显式 SKIP）
+python3 scripts/routing_eval_selftest.py          # 路由注入式负例自测: 12/12 PASS
 python3 tests/test_vendor_core.py                 # 联邦防漂移 V1–V6
 python3 skills/research-orchestration-workflow/scripts/protocol_check.py envelope    # v2.4 主套件 37 + legacy 12
 python3 skills/research-orchestration-workflow/scripts/protocol_check.py conflict    # 冲突仲裁 5/5
 python3 skills/research-orchestration-workflow/scripts/protocol_check.py integration # 集成仿真 10/10
-python3 skills/research-orchestration-workflow/scripts/protocol_check_selftest.py    # 协议注入式负例自测 14 条
+python3 skills/research-orchestration-workflow/scripts/protocol_check_selftest.py    # 协议注入式负例自测 14 条（14/14 全过）
 python3 scripts/test_phase_normalization.py                                          # 阶段名归一化自测 26 条
 python3 tests/test_state_ceilings.py               # 编排层上限语义锁定 4 条（R2）
 python3 tests/test_ceiling_relaxation_guard.py     # #22 熔断放宽护栏 6 条（ADR-0022）
@@ -394,6 +407,9 @@ python3 tests/test_state_file_robustness.py        # 状态文件健壮性 / cp 
 python3 tests/test_cross_layer_binding.py          # #28 跨层绑定契约 8 条（ADR-0028）
 python3 tests/test_v4_set_check.py                 # R4 V4 step↔gate 集合比对负例 7 条
 python3 tests/test_f7_confirmation_anchor.py       # F7 授权锚点护栏 7 条（无锚点/类型不符/锚点不存在仍红）
+python3 tests/test_observe_and_spawn_ledger.py     # 观测层 + spawn 账本 + token 语义 54 条（P0-1/P0-3）
+python3 tests/test_team_lead_member_coverage.py    # 主理人路由覆盖率 5 条（P0-2：12 成员接线 + 授权硬约束）
+python3 tests/test_v11_count_check.py              # V11 计数一致性门禁注入负例（P1-3：篡改/锚点失效/声明全删/注入不自洽 均必红）
 python3 skills/research-orchestration-workflow/scripts/state_io.py resume --help     # 状态持久化工具存在性自检
 python3 skills/research-orchestration-workflow/scripts/topic_scoring.py --topic probe \
   --originality 8 --feasibility 7 --value-density 9 --data-availability 7 \

@@ -94,7 +94,7 @@ max_time 与 circuit_breaker 是纯纸面。本版本把四项**全部**代码�
   "perception": {},                       // 四维感知（init 时由主理人传入）
   "budget": {
     "turns_used": 0, "turns_max": 30,
-    "tokens_used": 0, "tokens_max": 200000,
+    "tokens_used": null, "tokens_max": 200000,   // 未上报 = null（禁止用 0 冒充未上报，见下）
     "max_time_sec": 1800,                 // max_time 上限（秒）
     "started_at": "2026-11-09T10:00:00",  // max_time 起算点
     "failures": 0,                        // 累计失败次数（fail 子命令 +1）
@@ -110,9 +110,30 @@ max_time 与 circuit_breaker 是纯纸面。本版本把四项**全部**代码�
 | 键 | 含义 | 来源 |
 |----|------|------|
 | `success_rate` | 成功率（单任务态：正常收尾 1，熔断中止 0） | 由状态推导 |
-| `avg_tool_calls_per_task` | 平均 tool call 次数 / 任务 | 主理人上报：`finish --tool-calls N`；未上报 = `null` |
+| `avg_tool_calls_per_task` | 平均 **tool call** 次数 / 任务（≠ 轮次，见下方口径辨析） | 主理人上报：`finish --tool-calls N`；未上报 = `null` |
 | `retries_per_task` | 重试次数 / 任务 | 由状态推导：等于 `budget.failures` |
 | `next_actions_presence_rate` | 失败时 next_actions 字段存在率 | 主理人上报：`finish --next-actions-present`（1）/ `--next-actions-missing`（0）；未上报 = `null` |
+
+### 口径辨析：tool call ≠ 轮次（turn）
+
+`avg_tool_calls_per_task` 指的是**工具调用次数**（一次 assistant 回合内可以并发/串行发起多个
+tool call），与 `budget.turns_used`（**轮次**，一次 assistant 回合计 1）是两个不同量纲：
+
+| 口径 | 含义 | 落盘位置 | 典型关系 |
+|------|------|----------|----------|
+| 轮次 turn | assistant 回合数 | `budget.turns_used` / `advance --turn N` | 计数单位小 |
+| 工具调用 tool call | 实际发起的工具调用次数 | `metrics.avg_tool_calls_per_task`（`--tool-calls N`） | 通常 ≥ 轮次（一轮可多调用） |
+
+**历史教训（审计 R-2）**：某真实任务落盘 `avg_tool_calls_per_task=9`，恰好等于同一任务的
+`turn=9` / `turns_used=9`，而该项目 LEARNING.md 记录「约 75 次」——两者相差 8.3 倍。
+这说明当时把**轮次**当**工具调用**上报了（口径混用），而非数据采集器出错。
+
+**处理纪律**：**不静默改数**。已落盘的历史值原样保留——它是「当时按某口径上报」的事实记录，
+改掉反而抹去证据。需要在结论里引用该指标时，必须同时注明口径歧义，不得直接当工具调用次数用。
+
+**校验器行为**：`finish` 时若 `--tool-calls` 传值**严格小于** `budget.turns_used`，说明上报值
+按轮次口径填写（工具调用数不可能少于轮次数），打印告警但**不阻断、不改数**——沿用
+ADR-0022「降级不阻断」范式。告警文案会指向上表，提示主理人核对口径后重新上报。
 
 ## 用法
 
@@ -488,6 +509,27 @@ def now_iso() -> str:
 
 # ── 状态字段读取与补齐（向后兼容旧状态文件）──────────────────────────────
 
+def _fmt_tokens(state: dict) -> str:
+    """token 用量的展示口径（P0-3）：未上报显示 null，不显示 0。
+
+    0 与「未上报」不可混——前者是观测值，后者是缺采集。若显示成 0，
+    读报告的人会把「没采集」误读成「真的一次调用都没发生」。
+    """
+    b = _budget(state)
+    used = b.get("tokens_used")
+    shown = "null" if used is None else str(used)
+    return f"tokens {shown}/{b['tokens_max']}"
+
+
+def _tokens_exceeded(state: dict) -> bool:
+    """token 预算是否触顶。未上报（None）时返回 False——缺采集不等于触顶。"""
+    b = _budget(state)
+    used = b.get("tokens_used")
+    if used is None:
+        return False
+    return used >= b["tokens_max"]
+
+
 def _budget(state: dict) -> dict:
     """取 budget 子结构并补齐缺失字段（v2.3.0 之前落盘的状态文件也能读）。
 
@@ -497,7 +539,16 @@ def _budget(state: dict) -> dict:
     b = state.setdefault("budget", {})
     b.setdefault("turns_used", 0)
     b.setdefault("turns_max", DEFAULT_MAX_TURNS)
-    b.setdefault("tokens_used", 0)
+    # P0-3（2026-12-02 审计 B-5）：tokens_used 未上报时记 null，不记 0。
+    # 理由：registry §评估与观测「未上报记 null，禁止用 0 冒充未上报」是本包已成文纪律，
+    # 但此前只覆盖 metrics 的 4 个键，budget 维度漏网——两次真实实跑
+    # （T-20261127-003/004）的 tokens_used 恒为 0 且从未调用过 budget --tokens，
+    # 0 与「真实消耗为 0」不可区分，属同一类「编造数值比缺失更危险」的反例。
+    # 向后兼容：旧状态文件里已是数字 0 的，读出后归一为 null（0 从未被上报过）。
+    if "tokens_used" not in b:
+        b["tokens_used"] = None
+    elif b.get("tokens_used") == 0:
+        b["tokens_used"] = None
     b.setdefault("tokens_max", DEFAULT_MAX_TOKENS)
     b.setdefault("max_time_sec", DEFAULT_MAX_TIME)
     b.setdefault("failures", 0)
@@ -684,7 +735,8 @@ def cmd_init(args) -> int:
                 "turns_used": 0,
                 "turns_max": (args.max_turns if args.max_turns is not None
                               else DEFAULT_MAX_TURNS),
-                "tokens_used": 0,
+                # P0-3：未上报 = null（0 会与「真实消耗为 0」混淆）
+                "tokens_used": None,
                 "tokens_max": (args.max_tokens if args.max_tokens is not None
                                else DEFAULT_MAX_TOKENS),
                 # max_time：起算点与 created_at 同值，旧状态文件回退到 created_at
@@ -891,7 +943,7 @@ def cmd_resume(args) -> int:
     if state.get("notes"):
         print(f"   最近备注   : {state['notes'][-1]['note']}")
     print(f"   预算       : turns {b['turns_used']}/{b['turns_max']} · "
-          f"tokens {b['tokens_used']}/{b['tokens_max']} · "
+          f"{_fmt_tokens(state)} · "
           f"已用时长 {_format_elapsed(state)}/{b['max_time_sec']}s · "
           f"失败 {b['failures']}/{b['max_failures']}")
     if state["status"] == STATUS_DONE:
@@ -951,6 +1003,22 @@ def cmd_finish(args) -> int:
         if _missing_metric or _extra_metric:
             print(f"⚠️ metrics 键与 METRIC_KEYS 契约偏离：缺={_missing_metric} "
                   f"多={_extra_metric}（请同步 registry §评估与观测）", file=sys.stderr)
+        # 口径辨析保险（审计 R-2）：tool call 数不可能少于轮次数——一轮至少发起一次
+        # 工具调用。若上报值严格小于 turns_used，说明按「轮次」口径填了「工具调用」
+        # 字段（两者量纲不同，实测曾出现 9 vs 约 75 的 8.3 倍偏差）。
+        # 只告警不阻断、**不改数**：已上报值原样保留（它是当时口径的事实记录，
+        # 静默改数会抹掉证据），由主理人核对后重新上报。
+        _calls = metrics.get("avg_tool_calls_per_task")
+        _turns = int(b.get("turns_used", 0) or 0)
+        if _calls is not None and _turns > 0 and int(_calls) < _turns:
+            print(f"⚠️ 口径可疑：--tool-calls {_calls} < 已用轮次 {_turns}。"
+                  f"tool call 数通常 ≥ 轮次（一轮可发多次调用），疑似把「轮次」"
+                  f"当「工具调用」上报。已按原值落盘、未改数；请核对口径后重新上报"
+                  f"（见 state_io.py 文档头「口径辨析：tool call ≠ 轮次」）",
+                  file=sys.stderr)
+            _note(state, state.get("phase"),
+                  f"metrics 口径告警：tool_calls={_calls} < turns_used={_turns}，"
+                  f"疑为轮次口径误填，原值保留待主理人核对")
         state["metrics"] = metrics
         if aborted:
             # 熔断终态不被「标记完成」抹掉：只归档 metrics + 留痕
@@ -971,6 +1039,70 @@ def cmd_finish(args) -> int:
     print(f"   平均 tool call 次数/任务            : {metrics['avg_tool_calls_per_task']}")
     print(f"   重试次数/任务（retries_per_task）    : {metrics['retries_per_task']}")
     print(f"   失败时 next_actions 存在率          : {metrics['next_actions_presence_rate']}")
+    return 0
+
+
+def cmd_status(args) -> int:
+    """只读查询任务状态（P0-1 / 审计 R-3，2026-12-02）。
+
+    为什么需要独立命令：既有六条子命令里，`resume` 虽打印状态，但在
+    max_time 触顶且任务非终态时会**改写状态文件**（`_mark_aborted` +
+    `save_state`）——查状态不应有副作用。观测层（rot.py observe / 评测脚本）
+    需要一个可以反复调用、且保证「读两次文件 sha256 相同」的接口。
+
+    纪律：
+      - **绝不写盘**：不 save_state、不写 notes、不触发熔断。
+      - 状态文件不存在 → rc=2（与「任务未初始化」同语义），不静默返回空。
+      - 状态文件损坏 → 沿用 load_state 的 fail fast（rc=3）。
+    """
+    ws = Path(args.workspace).expanduser().resolve()
+    state = load_state(ws, args.task_id)
+    if state is None:
+        print(f"❌ 无状态文件: {state_path(ws, args.task_id)}（该任务未在本工作区跑过）",
+              file=sys.stderr)
+        return 2
+    b = _budget(state)
+    payload = {
+        "task_id": state.get("task_id"),
+        "status": state.get("status"),
+        "abort_reason": state.get("abort_reason"),
+        "phase": state.get("phase"),
+        "turn": state.get("turn"),
+        "created_at": state.get("created_at"),
+        "updated_at": state.get("updated_at"),
+        "perception": state.get("perception") or {},
+        "budget": {
+            "turns_used": b.get("turns_used"),
+            "turns_max": b.get("turns_max"),
+            # 未上报一律 null（不填 0 冒充未上报）
+            "tokens_used": b.get("tokens_used"),
+            "tokens_max": b.get("tokens_max"),
+            "max_time_sec": b.get("max_time_sec"),
+            "started_at": b.get("started_at"),
+            "failures": b.get("failures"),
+            "max_failures": b.get("max_failures"),
+        },
+        "metrics": state.get("metrics"),
+        "checkpoint_count": len(state.get("checkpoints") or []),
+        "note_count": len(state.get("notes") or []),
+    }
+    if args.json_out:
+        out = Path(args.json_out).expanduser()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+        print(f"✅ 状态已导出（只读，未改写状态文件）: {out}")
+    else:
+        print(f"📋 任务 {payload['task_id']} 状态（只读）")
+        print(f"   status     : {payload['status']}"
+              + (f"（原因: {payload['abort_reason']}）" if payload.get("abort_reason") else ""))
+        print(f"   当前阶段   : {payload['phase']}（turn {payload['turn']}）")
+        print(f"   最后更新   : {payload['updated_at']}")
+        print(f"   预算       : turns {b['turns_used']}/{b['turns_max']} · "
+              f"{_fmt_tokens(state)} · 失败 {b['failures']}/{b['max_failures']}")
+        m = payload.get("metrics")
+        print(f"   4 metrics  : {json.dumps(m, ensure_ascii=False) if m else 'null（未 finish）'}")
+        print(f"   检查点/备注: {payload['checkpoint_count']} / {payload['note_count']}")
     return 0
 
 
@@ -1010,7 +1142,7 @@ def cmd_budget(args) -> int:
         save_state(ws, args.task_id, state)
         b = state["budget"]
     warn = ""
-    if b["turns_used"] >= b["turns_max"] or b["tokens_used"] >= b["tokens_max"]:
+    if b["turns_used"] >= b["turns_max"] or _tokens_exceeded(state):
         # R7 P1-1：原文案写「按协议熔断」是**误导**——registry §Loop 终止硬上限
         # 明确把 turns/tokens 定为**告警层**（主理人语义裁量），只有
         # max_time / failures 是**终态熔断层**（FM-R2-03 已登记该分层）。
@@ -1019,7 +1151,7 @@ def cmd_budget(args) -> int:
         # （FM-R2-03 同族复发：语义分层在压缩成一句话时丢失关键限定）。
         warn = "  ⚠️ 预算触顶（告警层，不自动熔断）→ 请主理人裁量是否收尾或调预算"
     print(f"✅ 预算已更新: turns {b['turns_used']}/{b['turns_max']} · "
-          f"tokens {b['tokens_used']}/{b['tokens_max']} · "
+          f"{_fmt_tokens(state)} · "
           f"已用时长 {_format_elapsed(state)}/{b['max_time_sec']}s{warn}")
     if exceeded:
         print(f"⚠️ 时长触顶（max_time）→ 按协议熔断：升级用户，不空转"
@@ -1159,6 +1291,12 @@ def main(argv=None) -> int:
     add_common(p)
     p.add_argument("--reason", required=True, help="失败原因（具体、不可为空）")
     p.set_defaults(fn=cmd_fail)
+
+    p = sub.add_parser("status", help="只读查询任务状态（绝不写盘、绝不改终态）")
+    add_common(p)
+    p.add_argument("--json", dest="json_out", default=None,
+                   help="以 JSON 输出（供 observe 等机器消费）")
+    p.set_defaults(fn=cmd_status)
 
     args = parser.parse_args(argv)
     # ── task_id 统一消毒（R3-P1-2）──

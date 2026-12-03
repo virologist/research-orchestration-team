@@ -12,6 +12,7 @@ rot.py — Research Orchestration Toolkit（科研编排团统一 CLI 入口）
     python3 scripts/rot.py feedback   反馈记录完整性 / 规则膨胀 / 认可样例状态
     python3 scripts/rot.py roadmap    打印工作地图摘要
     python3 scripts/rot.py report     汇总最近一次检查报告与四种状态
+    python3 scripts/rot.py observe    真实运行观测：计划 vs 实到对账 + 4 metrics 采集情况
 
 纪律：
   - 逐条独立取 rc，绝不把多条命令串成一条只看整体 rc（沙箱截断会伪装成全绿）。
@@ -74,6 +75,8 @@ GATES: list[tuple[str, list[str], int]] = [
     ("lead_source_of_truth", ["tests/test_lead_source_of_truth.py"], 0),
     ("state_runtime_sequencing", ["tests/test_state_runtime_sequencing.py"], 0),
     ("state_file_robustness", ["tests/test_state_file_robustness.py"], 0),
+    ("observe_spawn_ledger", ["tests/test_observe_and_spawn_ledger.py"], 0),
+    ("lead_member_coverage", ["tests/test_team_lead_member_coverage.py"], 0),
     ("topic_scoring_edge", [f"{S}/topic_scoring.py", "--topic", "边界探针",
                              "--originality", "11", "--feasibility", "7",
                              "--value-density", "9", "--data-availability", "7",
@@ -83,6 +86,14 @@ GATES: list[tuple[str, list[str], int]] = [
     ("workmap_check_selftest", ["scripts/workmap_check.py", "--self-test"], 0),
     ("sample_check_selftest", ["scripts/sample_check.py", "--self-test"], 0),
     ("feedback_check", ["scripts/rot.py", "feedback"], 0),
+]
+
+# check 流之外的独立门禁（各自有独立 CI step / 独立子命令，不在 GATES 串行流内）。
+# 登记在此处是为了让「门禁全集」在一处可派生——workmap_check.py 的 W9 由
+# GATES ∪ OUTSIDE_GATES 派生期望集合，避免出现「workmap 登记了但代码里查不到」
+# 的幽灵门禁（与团队规模 6→8→12 三次漏同步同族：登记处与实现处脱钩）。
+OUTSIDE_GATES: list[str] = [
+    "rot_verify",   # scripts/rot.py verify —— 文档 ↔ 仓库全量差集核对（V0–V11）
 ]
 
 # 慢门禁单独给更长超时：批量串行时 IO 竞争会让耗时长命令撞上默认阈值，
@@ -337,6 +348,178 @@ def v4_set_check(wm: dict, steps: list[str], platform_steps: set[str]) -> tuple[
     return False, "V4 FAIL: " + "；".join(bits)
 
 
+def v11_count_check(root: Path, rd: str,
+                    measured: dict[str, tuple[int, int]] | None = None
+                    ) -> tuple[bool, str]:
+    """V11：当前态计数一致性——README 声明值 ↔ 脚本实测值。
+
+    背景（审计 P1-3）：本仓库 README 到处写死「manifest 94 项 / routing 51 项 /
+    protocol 37 项 / selftest 31 条」这类计数。这些数字**只靠人记**，没有任何门禁
+    盯着——脚本增删用例后 README 不改，全部门禁照样绿，用户读到的是过期数字。
+    这与「团队规模 6→8→12 三次漏同步分发描述」是同一类病：声明处与实现处脱钩。
+
+    本函数做两件事：
+      1. 实测：对每个计数项跑对应脚本，从输出里抓 `N/M` 标记取 N；
+      2. 比对：在 README 的**当前态段落**（「门禁体系现状」）里找对应声明，与实测值比对。
+
+    三个作用域纪律（FM-R1-04 同族：断言前提需先界定范围）：
+      - 只在「门禁体系现状」段落里找声明——「版本历史」段引用旧数字属合法历史描述，
+        全文扫会把合法记录误判为口径矛盾；
+      - 抓 `N/M` 标记时按**每个探针指定的取法**取——各脚本输出里 frac 的含义不同
+        （protocol envelope 的 37/37 主套件在前、12/12 legacy fixture 回归在后；
+        routing selftest 的 51/51 是它内部跑被测脚本的结果、12/12 才是自身用例数），
+        统一取第一个或最后一个都会取错；
+      - 脚本 rc≠0 / 找不到标记一律判红——不能因为「测不出来」就放行。
+
+    `measured` 参数（P1-3 测试加速）：可选注入 `{probe_key: (n, m)}` 实测结果，
+    用于负例测试复用一次全量探针的结果。不传则照常跑子脚本。**只在测试里用**——
+    生产路径（cmd_verify）永远不传，避免「注入假实测值绕过门禁」的口子。
+    注入值仍要过「n == m 自洽」与 README 声明比对两道关，不能凭空放行。
+
+    返回 (是否全过, 单行诊断)。
+    """
+    # ── 探针定义 ──────────────────────────────────────────────────────
+    # (键, 展示名, 命令, 取 frac 的方式, README 声明模板)
+    #   frac 取法：("first",) 取首个 frac；("last",) 取末个 frac；("max",) 取分子最大者
+    #
+    #   声明模板的 `{0}`/`{1}` = N/M。README 里同一数字有两种写法：
+    #     表格段：`信封 **37**`（单个加粗数字）
+    #     命令清单段：`冲突仲裁 5/5`（N/M 形式）
+    #   命令清单段的 N/M 形式更稳定（与脚本输出同构、可机器比对），
+    #   故模板一律用 N/M，并把比对范围放在「健康检查」命令清单区块内。
+    probes: list[tuple[str, str, list[str], tuple, str]] = [
+        ("routing", "routing_eval", ["scripts/routing_eval.py"], ("max",),
+         "路由结构一致性 R1-R6"),
+        ("protocol_env", "protocol envelope",
+         [f"{S}/protocol_check.py", "envelope"], ("first",),
+         "v2.4 主套件 37 + legacy 12"),
+        ("protocol_conf", "protocol conflict",
+         [f"{S}/protocol_check.py", "conflict"], ("first",), "冲突仲裁 {0}/{1}"),
+        ("protocol_int", "protocol integration",
+         [f"{S}/protocol_check.py", "integration"], ("first",), "集成仿真 {0}/{1}"),
+        # 模板必须带**专属上下文词**：README 里同形 N/M 不止一处
+        # （manifest 与 harness 都是「N/N 条行为均符合预期」，protocol selftest 是
+        # 「N/N 全过」），裸 `{0}/{1}` 会在自身声明被删后误命中别人的同形数字 →
+        # 假绿（P1-3 测试 B4 实锤：删掉 protocol 的 14/14 后仍判绿，因为它匹配到了
+        # harness 的 14/14）。每项都锚定到各自脚本名 / 独有措辞，杜绝交叉命中。
+        ("manifest_st", "manifest selftest",
+         ["scripts/manifest_check_selftest.py"], ("last",),
+         "manifest_check_selftest.py        # 注入式负例自测：{0}/{1} 条行为均符合预期"),
+        ("harness_st", "harness selftest",
+         ["scripts/harness_eval_selftest.py"], ("last",),
+         "harness_eval_selftest.py          # harness 注入式负例自测：{0}/{1} 条行为均符合预期"),
+        ("routing_st", "routing selftest",
+         ["scripts/routing_eval_selftest.py"], ("last",),
+         "routing_eval_selftest.py          # 路由注入式负例自测: {0}/{1} PASS"),
+        ("protocol_st", "protocol selftest",
+         [f"{S}/protocol_check_selftest.py"], ("last",),
+         "协议注入式负例自测 {0} 条（{0}/{1} 全过）"),
+    ]
+
+    # 比对范围：README「健康检查」命令清单区块（机器可读的 N/M 形式）
+    # + 「门禁体系现状」段（表格里的 **N** 形式）
+    try:
+        cur = rd[rd.index("## 门禁体系现状"):rd.index("## 适用场景")]
+    except ValueError:
+        cur = ""
+    try:
+        cmdblk = rd[rd.index("# 3. 健康检查"):rd.index("> **validate_expert.py 的已知限制**")]
+    except ValueError:
+        cmdblk = ""
+
+    frac_re = re.compile(r"(\d+)\s*/\s*(\d+)")
+    bad: list[str] = []
+    details: list[str] = []
+    for key, label, cmd, pick, tmpl in probes:
+        if measured is not None and key in measured:
+            n, m = (str(x) for x in measured[key])
+        else:
+            try:
+                r = subprocess.run(["python3", *cmd], cwd=str(root),
+                                   capture_output=True, text=True, timeout=900)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                bad.append(f"{label} 实测失败({type(e).__name__})")
+                continue
+            out = r.stdout + r.stderr
+            if r.returncode != 0:
+                bad.append(f"{label} 脚本 rc={r.returncode}")
+                continue
+            fracs = frac_re.findall(out)
+            if not fracs:
+                bad.append(f"{label} 输出中找不到 N/M 计数标记")
+                continue
+            mode = pick[0]
+            if mode == "first":
+                n, m = fracs[0]
+            elif mode == "last":
+                n, m = fracs[-1]
+            else:                               # max：取分子最大者（子集干扰）
+                n, m = max(fracs, key=lambda p: int(p[0]))
+        if n != m:
+            bad.append(f"{label} 自报 {n}//{m} 不自洽")
+            continue
+        needle = tmpl.format(n, m)
+        # 模板里带 {0}/{1} → 要求 README 出现该 N/M；否则是固定文案探针，
+        # 另用「实测数字 + 上下文词」去比对（表格里的 **N** 形式）
+        if "{0}" in tmpl:
+            if needle not in cmdblk:
+                bad.append(f"{label} 实测 {n} 项，README 命令清单未找到「{needle}」")
+                continue
+        else:
+            # 表格形式：找 `**N**` 且与上下文关键词同现
+            pat = re.compile(rf"\*\*{re.escape(n)}\*\*[^|\n]*")
+            hits = [m.group(0) for m in pat.finditer(cur)]
+            if not hits:
+                bad.append(f"{label} 实测 {n} 项，README 当前态段落未找到「**{n}**」")
+                continue
+        details.append(f"{label}={n}")
+
+    # 成员数：真值源 = manifest members[]；README 声明在「团队成员」段的表格行数
+    try:
+        plug = json.loads((root / ".codebuddy-plugin/plugin.json").read_text(encoding="utf-8"))
+        n_members = len(plug.get("members", []))
+    except (OSError, json.JSONDecodeError):
+        n_members = -1
+    if n_members < 0:
+        bad.append("成员数真值源读取失败")
+    else:
+        try:
+            mem_sec = rd[rd.index("## 团队成员"):rd.index("## 核心工作流")]
+        except ValueError:
+            mem_sec = ""
+        # 成员表行数 = 以 `|` 开头且含中文职责描述的数据行（排除表头/分隔行）
+        rows = [l for l in mem_sec.splitlines()
+                if l.strip().startswith("|")
+                and not re.match(r"^\|[\s\-:|]+\|$", l.strip())
+                and "角色" not in l]
+        if len(rows) != n_members:
+            bad.append(f"成员数实测 {n_members}，README「团队成员」表实列 {len(rows)} 行——"
+                       f"成员增删未同步人读视图")
+        else:
+            details.append(f"members={n_members}")
+
+    # CI 门禁 step 数：真值源 = workflow 的非平台 step 数，README 声明在当前态段落
+    try:
+        wf = (root / ".github/workflows/validate.yml").read_text(encoding="utf-8")
+        steps = [l.strip()[8:] for l in wf.splitlines() if l.strip().startswith("- name:")]
+        n_steps = len(set(steps) - PLATFORM_STEPS)
+    except OSError:
+        n_steps = -1
+    if n_steps < 0:
+        bad.append("CI step 数读取失败")
+    else:
+        if f"**{n_steps} 个门禁 step**" not in cur:
+            bad.append(f"CI 门禁 step 实测 {n_steps}，README 当前态段落未找到"
+                       f"「**{n_steps} 个门禁 step**」")
+        else:
+            details.append(f"ci_steps={n_steps}")
+
+    if bad:
+        return False, "V11 FAIL: " + "；".join(bad)
+    return True, (f"当前态计数与脚本实测一致（{len(details)} 项："
+                  f"{', '.join(details)}）——版本历史段旧数字已豁免")
+
+
 def cmd_verify(root: Path) -> int:
     """文档 ↔ 仓库实际 全量差集核对：把 README 发布契约第 5 条变成程序检查。"""
     print("=== rot.py verify · 全量文档差集核对（FM-R2-07 根治项）===")
@@ -401,6 +584,9 @@ def cmd_verify(root: Path) -> int:
                   and "集成仿真 10/10" in blk and "协议注入式负例自测 14 条" in blk
                   and "9/9" not in blk,
                   f"统一入口在 CONTRIBUTING、本地命令 {len(cmds)} 条、命令清单区块计数口径无矛盾")
+
+    v11_ok, v11_msg = v11_count_check(root, rd)
+    ok &= ck_line(lines, "V11", v11_ok, v11_msg)
 
     for l in lines:
         print("  " + l)
@@ -526,6 +712,111 @@ def cmd_roadmap(root: Path) -> int:
     return 0
 
 
+def cmd_observe(root: Path, workspace: str, task_id: str | None,
+                json_out: str | None) -> int:
+    """真实运行观测（P0-1）：把已跑过的运行变成可证伪的数据。
+
+    只读——不改任何状态文件、不动他团产物。缺字段 rc=1 并如实报「未采集」，
+    不用 0 冒充；工作区/任务不存在 rc=2，不静默返回空。
+    """
+    import importlib.util
+    obs_path = root / "scripts" / "observe.py"
+    if not obs_path.is_file():
+        print(f"❌ 观测模块不存在: {obs_path}", file=sys.stderr)
+        return 2
+    spec = importlib.util.spec_from_file_location("rot_observe", obs_path)
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception as exc:
+        print(f"❌ 观测模块加载失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+    ws = Path(workspace).expanduser().resolve()
+    if not ws.is_dir():
+        print(f"❌ 工作区不存在: {ws}", file=sys.stderr)
+        return 2
+
+    rd = mod.runs_dir(ws)
+    if not rd.is_dir():
+        print(f"❌ 该工作区没有 .harness-runs/ 运行记录: {rd}", file=sys.stderr)
+        print("   （真实运行产物落在项目工作区，不在专家包内）", file=sys.stderr)
+        return 2
+
+    if task_id:
+        td = rd / task_id
+        if not td.is_dir():
+            print(f"❌ 任务目录不存在: {td}", file=sys.stderr)
+            return 2
+        result = mod.scan_task(td)
+        result = {"workspace": str(ws), "mode": "task", **result}
+    else:
+        result = mod.scan_workspace(ws)
+        result = {"mode": "workspace", **result}
+
+    # 缺字段判定：4 metrics 未采全，或计划成员未交付 → rc=1（如实报，不粉饰）
+    gaps: list[str] = []
+    if task_id:
+        if result["metrics_missing"]:
+            gaps.append("metrics 未采全: " + ", ".join(result["metrics_missing"]))
+        if result["missing_members"]:
+            gaps.append("计划已派但未交付: " + ", ".join(result["missing_members"]))
+    else:
+        s = result["summary"]
+        if s["planned_but_undelivered"]:
+            gaps.append(f"计划已派但未交付合计 {s['planned_but_undelivered']} 项")
+        if s["tasks_with_state"] == 0:
+            gaps.append("无任务带状态文件，观测面为空")
+
+    payload = {**result, "gaps": gaps}
+    if json_out:
+        out = Path(json_out).expanduser()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+        print(f"✅ 观测结果已落盘: {out}")
+    else:
+        _print_observe(payload)
+    return 1 if gaps else 0
+
+
+def _print_observe(p: dict) -> None:
+    """人类可读渲染（不依赖 JSON 输出路径，便于直接看）。"""
+    if p.get("mode") == "task":
+        print(f"=== 观测 · 任务 {p['task_id']} ===")
+        print(f"  工作区     : {p['workspace']}")
+        print(f"  状态       : {p['status']} / phase={p['phase']} / turn={p['turn']}")
+        print(f"  状态文件   : {'有' if p['state_exists'] else '缺失（未采集）'}")
+        m = p.get("metrics")
+        print(f"  4 metrics  : {json.dumps(m, ensure_ascii=False) if m else 'null（未 finish / 未采集）'}")
+        if p["metrics_missing"]:
+            print(f"    ⚠️ 未采集: {', '.join(p['metrics_missing'])}")
+        print(f"  计划成员   : {', '.join(p['planned_members']) or '—（无 COLLAPSE 计划记录）'}")
+        print(f"  实际交付   : {', '.join(p['delivered_members']) or '—'}")
+        if p["missing_members"]:
+            print(f"    ❌ 派了未交付: {', '.join(p['missing_members'])}")
+        if p["unexpected_members"]:
+            print(f"    ℹ️ 未在计划内: {', '.join(p['unexpected_members'])}")
+        print(f"  spawn 账本 : {p['spawn_ledger_entries']} 条"
+              + (f"（{', '.join(p['spawned_members'])}）" if p["spawned_members"] else "（未启用）"))
+        if p["foreign_members"]:
+            print(f"  他团成员   : {', '.join(sorted(p['foreign_members']))}（只读，未改动）")
+    else:
+        s = p["summary"]
+        print(f"=== 观测 · 工作区 {p['workspace']} ===")
+        print(f"  任务目录   : {s['task_count']}（带状态 {s['tasks_with_state']}，"
+              f"带 metrics {s['tasks_with_metrics']}，带 spawn 账本 {s['tasks_with_spawn_ledger']}）")
+        print(f"  ROT 成员   : {len(s['rot_member_ids'])} 名 / {s['rot_artifact_files']} 文件 "
+              f"→ {', '.join(s['rot_member_ids']) or '—'}")
+        print(f"  他团成员   : {len(s['foreign_member_ids'])} 名 / {s['foreign_artifact_files']} 文件"
+              f"（只读，未改动）")
+        print(f"  计划未交付 : {s['planned_but_undelivered']} 项")
+    if p.get("gaps"):
+        print("  ⚠️ 观测缺口（rc=1，如实上报，不补造）:")
+        for g in p["gaps"]:
+            print(f"     - {g}")
+
+
 def cmd_report(root: Path) -> int:
     p = root / REPORT_DIR / "latest.json"
     if not p.is_file():
@@ -556,6 +847,10 @@ def main() -> int:
     sub.add_parser("feedback", help="反馈记录完整性与规则膨胀检查")
     sub.add_parser("roadmap", help="打印工作地图摘要")
     sub.add_parser("report", help="汇总最近检查报告的四种状态")
+    ob = sub.add_parser("observe", help="真实运行观测：计划 vs 实到对账 + 4 metrics 采集情况")
+    ob.add_argument("--workspace", required=True, help="项目工作区根（运行产物所在处）")
+    ob.add_argument("--task-id", default=None, help="只观测单个任务；缺省则扫描整个工作区")
+    ob.add_argument("--json", dest="json_out", default=None, help="以 JSON 落盘")
     a = ap.parse_args()
     root = find_root()
     if root is None:
@@ -573,6 +868,8 @@ def main() -> int:
         return cmd_roadmap(root)
     if a.cmd == "report":
         return cmd_report(root)
+    if a.cmd == "observe":
+        return cmd_observe(root, a.workspace, a.task_id, a.json_out)
     if a.cmd == "sample":
         rd = Path(a.run_dir).resolve()
         if not rd.is_dir():

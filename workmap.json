@@ -284,7 +284,9 @@
       "lead_source_of_truth",
       "state_runtime_sequencing",
       "state_file_robustness",
-      "topic_scoring_edge"
+      "topic_scoring_edge",
+      "observe_spawn_ledger",
+      "lead_member_coverage"
     ],
     "structural": [
       "workmap_check",
@@ -368,6 +370,12 @@
     "State IO file robustness + checkpoint consistency (R7)": [
       "state_file_robustness"
     ],
+    "Observe layer + spawn ledger + token semantics (P0-1/P0-3)": [
+      "observe_spawn_ledger"
+    ],
+    "Lead routing coverage for 12 members (P0-2)": [
+      "lead_member_coverage"
+    ],
     "Topic scoring edge cases": [
       "topic_scoring_edge"
     ],
@@ -383,7 +391,7 @@
     "Feedback records and rule cap (F1-F8)": [
       "feedback_check"
     ],
-    "Documentation delta verification (V0-V10)": [
+    "Documentation delta verification (V0-V11)": [
       "rot_verify"
     ]
   }

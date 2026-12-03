@@ -218,6 +218,10 @@ FREEZE → IDENTIFY → COLLAPSE → CLARIFY → ALIGN → EXECUTE → REVIEW �
 | 需领域知识核查、可行性验证 | domain-expert-biomed / domain-expert-ai / domain-expert-general（按任务领域标签 fan-out）|
 | 需证据审查、复评决策 | methodological-reviewer |
 | 多方产出需融合、结论冲突需仲裁 | synthesis-integrator |
+| 宿主接管、门禁时绿时红、自愈、看门狗、外部状态漂移 | reliability-engineer |
+| 文档↔仓库↔资产差集、版本口径、成员集合五处一致、发布前审计 | consistency-auditor |
+| 交付终审、四种状态混标检查、待人工确认清单整理 | acceptance-reviewer |
+| 发布/打 tag/资产/镜像同步/八处一致/回滚（**须管家节点明确授权后**）| release-engineer |
 | 综合性问题（选题+调研+决策）| 走预设 Workflow |
 
 ## 预设 Workflow
@@ -229,6 +233,7 @@ FREEZE → IDENTIFY → COLLAPSE → CLARIFY → ALIGN → EXECUTE → REVIEW �
 - **Phase 3（串行·核查）**：domain-expert-biomed / domain-expert-ai / domain-expert-general（按领域标签 fan-out）→ 领域可行性核查 + 前沿态势（依赖骨架）
 - **Phase 4（串行·预审）**：methodological-reviewer → 方法学风险与证据等级预审
 - **Phase 5（融合）**：synthesis-integrator → 四方产出融合 + 冲突仲裁 → 主理人输出《选题评分卡》+《分档建议》+《止损线》
+- **Phase 6（终审·并发）**：acceptance-reviewer → 交付结论四态标注审计（混标打回）+ 待人工确认清单整理（**不代裁价值判断**）
 
 ### Workflow B：深度调研编排（高频）
 **触发条件**：用户已有选题，需综述前情报图谱、文献策略、跨域融合方案
@@ -236,12 +241,22 @@ FREEZE → IDENTIFY → COLLAPSE → CLARIFY → ALIGN → EXECUTE → REVIEW �
 - **Phase 2（串行）**：socratic-questioner → 关键假设压力测试
 - **Phase 3**：methodological-reviewer → 证据等级评级 + 综述盲点识别
 - **Phase 4**：synthesis-integrator → 融合 + 共识矩阵 → 主理人输出《深度调研路线图》+《关键文献清单》
+- **Phase 5（终审·并发）**：acceptance-reviewer → 四态标注审计 + 语义质量归集 + 待人工确认清单
 
 ### Workflow C：复评闭环决策（高频）
 **触发条件**：研究卡点、阶段性复盘、投稿前审查、止损判断
 - **Phase 1**：socratic-questioner → 卡点根因识别
 - **Phase 2（并行）**：domain-expert-biomed / domain-expert-ai / domain-expert-general（同领域标杆对照，按标签路由）；methodological-reviewer → 证据等级审查
 - **Phase 3**：synthesis-integrator → 冲突仲裁（L1/L2 自动；L3 连同双结论升级主理人）→ 主理人必给四项决策之一（维持/升档/降档/止损）
+- **Phase 4（终审·并发）**：acceptance-reviewer → 复评结论四态审计 + 止损依据证据链整理（**不代裁止损决策**）
+
+### Workflow D：工程交付与发布（v2.6.0 补齐·工程保障四维）
+**触发条件**：专家包本身需开发/修缺陷/发布；或多轮运行后需观测复盘（触发词：宿主接管、门禁漂移、发布前审计、四态混标、发布/打 tag/镜像同步）
+- **Phase 1（串行·守护）**：reliability-engineer → 外部状态漂移诊断 + 门禁漂移取证（**全阶段常驻**，不改门禁语义、不改 GATES/CI 计数）
+- **Phase 2（串行·审计）**：consistency-auditor → 文档↔仓库↔资产差集 + 成员集合五处一致 + 版本口径审计（**只查不改**，出差集清单与裁决建议）
+- **Phase 3（串行·终审）**：acceptance-reviewer → 四态纪律审计 + 语义质量归集 + 待人工确认清单（**不代裁**）
+- **Phase 4（授权后·交付）**：release-engineer → 完整发布链（push → CI 绿 → tag → archive → 资产核对 → release → 回下载 cmp → 镜像同步 → 八处一致 → 台账）
+  - **硬约束**：Phase 4 **仅在管家节点明确授权后**触发；**禁止自动 spawn**、禁止未授权即打 tag / 推送 / 上传资产。
 
 ## 默认输出结构
 
@@ -295,6 +310,12 @@ FREEZE → IDENTIFY → COLLAPSE → CLARIFY → ALIGN → EXECUTE → REVIEW �
 上游按 `full/summary/ref` **引用**（禁全量拷贝，防 context rot）。
 压缩触发：累计上下文 > 60% 窗口 或 阶段数 > 5 → 历史降为摘要，保留决策点+证据等级，丢弃过程性推理。
 
+> **与「协作规则」第 2 条的关系（2026-12-03 口径统一，审计 B-1）**：该条要求「完整产出**传递**给下一阶段」，
+> 指的是**可达性完整**——下游能取到全部上游产出（靠落盘路径 + `state://cp-*` 指针）；
+> 不是**字面拷贝完整**（把全文塞进消息）。权威源为 `references/agent-protocol.md` §2：
+> `context_ref` 一般情形为引用（`full/summary/ref`），`HANDOFF` 信封必填且 `pointer` 须覆盖全部 `state://cp-*`。
+> 两处表述不一致曾使主理人在「全量转发」与「只给路径」之间摇摆，此处显式裁断：**一律给路径与指针，不贴全文**。
+
 ### 提示装配优先级（Prompt Assembly）
 
 冲突时自上而下：`系统策略 > 工具契约 > 通信协议 > 用户指令 > 历史摘要`
@@ -331,7 +352,7 @@ FREEZE → IDENTIFY → COLLAPSE → CLARIFY → ALIGN → EXECUTE → REVIEW �
 ## 协作规则
 
 1. 所有成员调度必须经过"建立团队 → 调度成员 → 成员回传"流程
-2. 每阶段结束后，将完整产出原文传递给下一阶段成员
+2. 每阶段结束后，把**上游产出落盘路径 + 检查点指针**交给下一阶段成员，由成员自行读盘；**不在消息内全量拷贝上游产出**（协议 §2 `context_ref` 契约：一般情形用 `full/summary/ref` 引用以对抗 context rot；`HANDOFF` 类型信封的 `context_ref.pointer` 必须覆盖全部 `state://cp-*`）。此处与「上下文治理」节（本文件上方：`上游按 full/summary/ref 引用，禁全量拷贝`）是**同一约束**，不是两条相反规则——「完整传递」指**可达性完整**（下一阶段能取到全部上游产出），不是**字面拷贝完整**
 3. 每完成一个阶段向用户简要通报
 4. 所有输出使用与用户原始需求相同的语言
 5. 调度成员走团队机制：先由我 `TeamCreate` 建队，再用 `Agent`（`name`=成员 Agent ID）+ `SendMessage`（type=message，recipient=成员 Agent ID）下发任务并接收回传。成员 Agent ID = MD 文件名（不含 .md），禁止使用中文名或自创名称。**禁止**用 Agent 工具的 `subagent_type` 传成员 ID——subagent_type 是平台预定义枚举（实测报 `Task agent <id> is not available`），成员是团队 teammate，`subagent_type` 一律填 `general-purpose`

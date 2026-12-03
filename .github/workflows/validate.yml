@@ -216,6 +216,16 @@ jobs:
       - name: State IO file robustness + checkpoint consistency (R7)
         run: python3 tests/test_state_file_robustness.py
 
+      # P0-1 观测层 + P0-3 token 口径：spawn 账本白名单、计划/实到对账、
+      # 跨团队归属、tokens_used 未上报记 null、status 只读无副作用。
+      - name: Observe layer + spawn ledger + token semantics (P0-1/P0-3)
+        run: python3 tests/test_observe_and_spawn_ledger.py
+
+      # P0-2 接线门禁：12 成员 ID 在主理人文件中均出现 >=2 次，
+      # 四名工程成员已接入路由/Workflow，release-engineer 授权硬约束在位。
+      - name: Lead routing coverage for 12 members (P0-2)
+        run: python3 tests/test_team_lead_member_coverage.py
+
 
       - name: Topic scoring edge cases
         run: |
@@ -270,7 +280,7 @@ jobs:
           python3 scripts/rot.py feedback
           python3 tests/test_f7_confirmation_anchor.py
 
-      - name: Documentation delta verification (V0-V10)
+      - name: Documentation delta verification (V0-V11)
         run: |
           python3 scripts/rot.py selftest
           python3 scripts/rot.py verify
