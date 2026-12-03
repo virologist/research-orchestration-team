@@ -52,7 +52,7 @@
 
 - `rot.py check` **24/24 ALL GREEN**（20 静态 + 4 结构；0 未通过 / 0 尚未验证，逐条独立 rc）。
 - `rot.py verify` **V0–V11 ALL GREEN**；`workmap_check` W1–W12 19 项通过；`workmap_check --self-test` 9/9；`tests/test_v11_count_check.py` 22/22；`tests/test_observe_and_spawn_ledger.py` 54/54；`tests/test_team_lead_member_coverage.py` 5/5。
-- CI 有效门禁 step **23 → 25**（+Observe layer/P0-1·P0-3、+Lead routing coverage/P0-2）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），运行时 run 总 step **29**（+4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。`ci_step_map` 25 条 ≡ CI 有效 step 25 个 ≡ 门禁全集 25 条，V4 双向集合断言通过。
+- CI 有效门禁 step **23 → 25**（+Observe layer/P0-1·P0-3、+Lead routing coverage/P0-2）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），CI 实测 run 总 step **31**（run `47136391715`，+4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。`ci_step_map` 25 条 ≡ CI 有效 step 25 个 ≡ 门禁全集 25 条，V4 双向集合断言通过。
 
 ### Chore — 系统性诊断复核的静态清理与当前态计数校正（2026-12-02）
 

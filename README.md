@@ -150,7 +150,7 @@ research-orchestration-team/
 
 ## 门禁体系现状
 
-本包的门禁分四层：**正向校验器**（干净仓库应全绿）、**注入式负例自测**（证明校验器不是永远返回 0）、**联邦防漂移门禁**（防 vendor 副本被静默改写）、**工作系统结构检查**（v2.5.7 新增，防「操作说明与真实工具/文档/样例脱节」）。CI 共 **25 个门禁 step**（20 静态 + 4 结构检查 + 1 文档差集）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），运行时 run 总 step **29**（另 +4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。
+本包的门禁分四层：**正向校验器**（干净仓库应全绿）、**注入式负例自测**（证明校验器不是永远返回 0）、**联邦防漂移门禁**（防 vendor 副本被静默改写）、**工作系统结构检查**（v2.5.7 新增，防「操作说明与真实工具/文档/样例脱节」）。CI 共 **25 个门禁 step**（20 静态 + 4 结构检查 + 1 文档差集）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），CI 实测 run 总 step **31**（另 +4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。
 
 ### 第一层 · 正向校验器（4 套）
 
