@@ -11,12 +11,12 @@
 ## 提交前必跑（强制 CI）
 
 ```bash
-# 推荐：一条命令跑完 22 条门禁（含第 22 条 feedback_check）并落盘证据；verify 为文档差集，须单跑。
+# 推荐：一条命令跑完 24 条门禁（含第 24 条 feedback_check）并落盘证据；verify 为文档差集，须单跑。
 python3 scripts/rot.py check
 python3 scripts/rot.py verify
 python3 scripts/rot.py feedback  # 可选：仅单独查看反馈报告时使用，check 已覆盖
 
-# CI 共 23 个门禁 step（18 静态 + 4 结构 + 1 文档差集；另有 6 个平台 step 不计入），
+# CI 共 25 个门禁 step（20 静态 + 4 结构 + 1 文档差集；run 实测 31 总 step，含 6 平台 step），
 # 以下按 workflow 顺序给出本地等价命令。
 # 逐条独立取 rc；rc=0 通过 / rc=1 校验失败 / rc=2 文件不存在 / rc=3 参数缺失。
 # rc≠0/1 一律先查命令、路径、参数，不直接归因为门禁失效（见 LEARNING.md 的 FM-R1-08）。

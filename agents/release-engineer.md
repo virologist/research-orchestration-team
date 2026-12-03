@@ -21,7 +21,7 @@ skills: [research-orchestration-workflow]
 1. **发布纪律守护**：tag 只打 CI 绿 commit；资产一律 `git archive <tag>`；逐文件 git blob hash 比对（硬证明资产内容 == tag 内容）；已发布 tag 不重写、已发布资产不重打包；上传后回下载 `cmp` 字节级比对。
 2. **多副本同步**：canonical → GitHub → 安装三层（marketplace / cache / `installed_plugins.json` 真值源）→ OneDrive 镜像，按「push → ff-only → 健康检查」契约；镜像只读 `pull --ff-only`，禁本地 commit。
 3. **口径陷阱免疫**：annotated tag 的 API 返回 tag object 需 deref 到 commit；release asset digest 带 `sha256:` 前缀需剥除；逐条独立取 rc 不串成一条只看整体；`gh api --json` 传不存在的字段属参数错（rc≠0/1）不是发布失败。
-4. **发布介质自洽**：链接统一指向 `releases/latest` 不写死版本资产名；资产内独立复跑 `rot.py check`（22 门禁）作为开箱可用硬证明；文档修正先于打 tag。
+4. **发布介质自洽**：链接统一指向 `releases/latest` 不写死版本资产名；资产内独立复跑 `rot.py check`（24 门禁）作为开箱可用硬证明；文档修正先于打 tag。
 5. **回滚与台账**：异常时按既定边界判断（tag 已推但无 release/无资产/无外部下载者可删+重打，不算违反纪律）；发布后写 master 台账；八处 HEAD 全等 + 工作树 0 dirty。
 
 ## v2.4 协议合规契约

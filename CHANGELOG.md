@@ -54,6 +54,16 @@
 - `rot.py verify` **V0–V11 ALL GREEN**；`workmap_check` W1–W12 19 项通过；`workmap_check --self-test` 9/9；`tests/test_v11_count_check.py` 22/22；`tests/test_observe_and_spawn_ledger.py` 54/54；`tests/test_team_lead_member_coverage.py` 5/5。
 - CI 有效门禁 step **23 → 25**（+Observe layer/P0-1·P0-3、+Lead routing coverage/P0-2）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），CI 实测 run 总 step **31**（run `47136391715`，+4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。`ci_step_map` 25 条 ≡ CI 有效 step 25 个 ≡ 门禁全集 25 条，V4 双向集合断言通过。
 
+### Fix — 文档计数全面校正 + 评分器空名拒绝（2026-12-04 内测轮）
+
+全仓内部测试与调试轮（README 设计目标回顾 → 协议 fuzz → 状态机并发 → 观测层端到端）：
+
+- **文档计数漂移（7 处，V11 盲区）**：README 结构树注释（23→25 门禁 step / 18→20 静态）、CONTRIBUTING 两处、WORKMAP 命令注释、`release-engineer.md` / `team-lead.md`（22→24 门禁）、`SKILL.md`（22→24）——V11 只盯「门禁体系现状」段，结构树注释与成员 MD 是其扫描盲区，本轮人工补齐；历史版本段落保留不动。
+- **评分器空名拒绝（D-4）**：`topic_scoring.py` 的 `score_topic()` 新增校验零——`--topic ""` / 纯空白此前被接受（rc=0 产出「不知道在评什么」的报告），现与分值越界同范式 fail-fast（rc=1、stderr 指名原因）。空串 / 纯空白 / 正常名三态实测符合预期。
+- **内测排除项（非缺陷，记录防复发误报）**：① 并发 `fail` failures=5 + aborted 系 R6「熔断阈值只收紧不放宽」护栏正确拦截 `--max-failures` 抬阈值（init 设 20 后 10 路并发 failures=10 精确命中、零丢更新——flock 互斥经受真实并发考验）；② 主理人不进 spawn 装配白名单为平台统一约定（4 个姊妹 Team 包同构，`memberAgents` 均不含 lead）；③ `check_envelope_full` 对 confidence=0/100 与 list 形态报的 1 项失败是合法的 `deliverable_summary` 缺失判定，非误判。
+
+校验：`rot.py check` 24/24 ALL GREEN；verify V0–V11 ALL GREEN；routing 51/51；protocol conflict 5/5；host_guard selftest 4/4；vendor 防漂移 6/6。
+
 ### Chore — 系统性诊断复核的静态清理与当前态计数校正（2026-12-02）
 
 本轮为诊断附带的安全修复，**运行时逻辑、门禁语义、CI step 数与人设文件名零变更**，7 文件 +12/−15：

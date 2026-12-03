@@ -157,6 +157,11 @@ def score_topic(topic_name: str, scores: dict, risks: list = None) -> dict:
         "max_score": 最高分,
     }
     """
+    # 校验零：选题名非空——空名 / 纯空白名的报告无法落档引用，静默放行会产出
+    # 一份「不知道在评什么」的报告（与分值越界同性质：不做静默钳制，显式报错）
+    if not isinstance(topic_name, str) or not topic_name.strip():
+        raise ValueError("选题名不得为空或纯空白")
+
     # 校验一：维度完整性——缺任何一个维度都无法分档
     missing = [d for d in DIMENSIONS if d not in scores]
     if missing:

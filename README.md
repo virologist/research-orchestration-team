@@ -54,7 +54,7 @@ research-orchestration-team/
 │   └── marketplace.json     # WorkBuddy 市场清单（与上一份同步维护）
 ├── .github/
 │   └── workflows/
-│       └── validate.yml     # CI：23 门禁 step（18 静态 + 4 结构 + 1 文档差集）+ 6 平台 step
+│       └── validate.yml     # CI：25 门禁 step（20 静态 + 4 结构 + 1 文档差集；run 实测 31 总 step）
 ├── agents/                                          # 12 名成员（主理人 1 + 团员 11）
 │   ├── research-orchestration-team-team-lead.md   # 主理人：沈知枢
 │   ├── socratic-questioner.md                      # 问清源（分析者）
