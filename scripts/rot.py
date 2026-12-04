@@ -349,7 +349,8 @@ def v4_set_check(wm: dict, steps: list[str], platform_steps: set[str]) -> tuple[
 
 
 def v11_count_check(root: Path, rd: str,
-                    measured: dict[str, tuple[int, int]] | None = None
+                    measured: dict[str, tuple[int, int]] | None = None,
+                    disk_overrides: dict[str, str] | None = None,
                     ) -> tuple[bool, str]:
     """V11：当前态计数一致性——README 声明值 ↔ 脚本实测值。
 
@@ -375,6 +376,14 @@ def v11_count_check(root: Path, rd: str,
     用于负例测试复用一次全量探针的结果。不传则照常跑子脚本。**只在测试里用**——
     生产路径（cmd_verify）永远不传，避免「注入假实测值绕过门禁」的口子。
     注入值仍要过「n == m 自洽」与 README 声明比对两道关，不能凭空放行。
+
+    `disk_overrides` 参数（声明位探针的测试注入口，2026-12-04）：声明位探针读的
+    是 CONTRIBUTING / WORKMAP / agents / SKILL 等**磁盘文件**而非传入的 `rd`——
+    若负例测试只篡改 `rd`，探针读磁盘原文件仍然全绿，负例「误绿」且全量探针被
+    无辜连坐红（实测踩过）。注入口形态 `{相对路径字符串: 虚拟文件内容}`，探针
+    读声明位时优先取注入值、缺路径再落磁盘。**只在测试里用**——生产路径
+    （cmd_verify）永远不传，语义与 `measured` 相同：注入不能替探针放行，
+    只能替「读文件」这一步提供虚拟素材，比对逻辑原样生效。
 
     返回 (是否全过, 单行诊断)。
     """
@@ -505,6 +514,9 @@ def v11_count_check(root: Path, rd: str,
         n_steps = len(set(steps) - PLATFORM_STEPS)
     except OSError:
         n_steps = -1
+        wf_text = ""
+    else:
+        wf_text = wf
     if n_steps < 0:
         bad.append("CI step 数读取失败")
     else:
@@ -513,6 +525,73 @@ def v11_count_check(root: Path, rd: str,
                        f"「**{n_steps} 个门禁 step**」")
         else:
             details.append(f"ci_steps={n_steps}")
+
+    # ── 声明位探针（V11 盲区收编，2026-12-04 内测轮 P1）──────────────────
+    # 背景：内测实测 7 处「当前态」计数漂移全部落在 V11 原扫描范围之外——
+    # 结构树注释、CONTRIBUTING、WORKMAP、成员 MD、SKILL.md。V11 原设计只盯
+    # README「门禁体系现状」段 +「健康检查」命令清单段，这些声明位漏检。
+    # 本段把 5 个门禁计数在 7 个声明位的存在性收进自动探针，锚串全部由
+    # 真值源（GATES / OUTSIDE_GATES / workmap gates / PLATFORM_STEPS）派生，
+    # 禁魔数：门禁增删后锚串自动跟随，漂移在 verify 即红。
+    # 注意：这 7 处声明写的是**总数口径**（24 门禁 / 25 step / 20 静态），
+    # 与上面 10 项探针的「单项计数」互补，二者合起来才是完整覆盖。
+    # 口径（与 workmap.json gates 分组对齐，W9 派生同源）：
+    #   check 总数   = len(GATES)（check 流串行门禁，含 4 条结构自测与 feedback）
+    #   文档差集     = OUTSIDE_GATES（rot_verify，CI 第 25 个 step）
+    #   静态 20      = GATES 中非结构检查者；结构 4 = manifest/protocol/workmap/sample
+    #                  四个 selftest + workmap_check——分组真值源是 workmap gates，
+    #                  此处只做「代码表 vs workmap 登记」交叉自检，不自造分组。
+    ov = disk_overrides or {}
+    try:
+        wm_text = ov.get("workmap.json") or (root / "workmap.json").read_text(encoding="utf-8")
+        wm_data = json.loads(wm_text)
+        g = wm_data["gates"]
+        n_static = len(set(g["static"]))
+        n_struct = len(set(g["structural"]))
+        n_doc = len(set(g["documentation"]))
+        n_total_wm = len(set(g["static"]) | set(g["structural"]) | set(g["documentation"]))
+        n_check = len(GATES)
+        n_total = n_check + len(OUTSIDE_GATES)   # check 流 24 + verify 1 = 25
+    except (OSError, json.JSONDecodeError, KeyError):
+        n_static = n_struct = n_doc = n_total_wm = n_check = n_total = -1
+    if n_total < 0:
+        bad.append("workmap gates 分组读取失败（声明位探针无真值源）")
+    else:
+        # 交叉自检：代码注册表与 workmap 登记数必须同源一致，不一致先红这里
+        if n_total != n_total_wm:
+            bad.append(f"门禁真值源自相矛盾：GATES∪OUTSIDE_GATES = {n_total} 条 "
+                       f"≠ workmap gates 全集 {n_total_wm} 条")
+        # 7 个声明位 × 期望锚串（锚串与当前文档实际措辞逐字对应）
+        decl_sites: list[tuple[str, Path, list[str]]] = [
+            ("README 结构树 validate.yml 注释", root / "README.md", [
+                f"{n_total} 门禁 step（{n_static} 静态 + {n_struct} 结构 + {n_doc} 文档差集"]),
+            ("CONTRIBUTING CI step 声明", root / "CONTRIBUTING.md", [
+                f"CI 共 {n_total} 个门禁 step（{n_static} 静态 + {n_struct} 结构"]),
+            ("CONTRIBUTING check 推荐语", root / "CONTRIBUTING.md", [
+                f"一条命令跑完 {n_check} 条门禁（含第 {n_check} 条 feedback_check）"]),
+            ("WORKMAP check 命令注释", root / "WORKMAP.md", [
+                f"{n_static} 条静态门禁 + {n_struct} 条结构检查"]),
+            ("release-engineer.md 发布硬证明", root / "agents/release-engineer.md", [
+                f"rot.py check`（{n_check} 门禁）"]),
+            ("team-lead.md 验证段", root / "agents/research-orchestration-team-team-lead.md", [
+                f"一条命令复跑 {n_check} 条门禁"]),
+            ("SKILL.md 统一 CLI 行", root / "skills/research-orchestration-workflow/SKILL.md", [
+                f"rot.py check`（{n_check} 条门禁"]),
+        ]
+        for site, path, needles in decl_sites:
+            rel = path.relative_to(root).as_posix()
+            # README 走传入的 `rd`（与上面 10 项探针同素材，负例经 rd 注入即可测）；
+            # 其余文件读磁盘，测试经 disk_overrides 注入虚拟素材。优先级：overrides > rd > 磁盘。
+            try:
+                text = ov.get(rel) or (rd if rel == "README.md" else path.read_text(encoding="utf-8"))
+            except OSError:
+                bad.append(f"声明位不可读: {path.name}")
+                continue
+            hits = [nd for nd in needles if nd not in text]
+            if hits:
+                bad.append(f"{site} 未找到「{hits[0]}」——门禁计数漂移或措辞变动未同步")
+            else:
+                details.append(f"decl:{site.split()[0]}")
 
     if bad:
         return False, "V11 FAIL: " + "；".join(bad)

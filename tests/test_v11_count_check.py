@@ -173,6 +173,91 @@ def main() -> int:
         ck("D2 注入与 README 不符的假实测值必红", not ok_d2,
            "" if not ok_d2 else f"被放行！msg={msg_d2[:130]}")
 
+    # ── E. 声明位探针（2026-12-04 盲区收编）：篡改任一声明位必红 ──────
+    # 7 个声明位 = README 结构树注释 / CONTRIBUTING×2 / WORKMAP /
+    # release-engineer.md / team-lead.md / SKILL.md。锚串由真值源派生，
+    # 本组用 disk_overrides 注入虚拟篡改（零磁盘改动），证明：
+    #   E1-E4 数字漂移（25→23 / 24→22 / 22→24 门禁计数）各声明位均红
+    #   E5 措辞变动（锚串失配）也红
+    #   E6 真值源打架（workmap gates ≠ 代码表）红
+    #   E7 无注入正例不误伤
+    print("\n-- E 声明位探针（盲区收编）--")
+    if len(measured) == 8:
+        def rd_file(rel: str) -> str:
+            return (ROOT / rel).read_text(encoding="utf-8")
+
+        # E1 README 结构树注释（走 rd 注入——README 与主探针同素材）
+        mut = rd.replace("门禁 step（20 静态", "门禁 step（19 静态")
+        if mut == rd:
+            ck("E1 README 结构树注入未命中", False, "锚串失配，需同步本测试")
+        else:
+            ok_e1, msg_e1 = rot.v11_count_check(ROOT, mut, measured=measured)
+            ck("E1 README 结构树静态数被改必红", not ok_e1,
+               "" if not ok_e1 else f"被放行！msg={msg_e1[:120]}")
+
+        # E2 CONTRIBUTING 推荐语 24→22
+        cb = rd_file("CONTRIBUTING.md")
+        ov2 = {"CONTRIBUTING.md": cb.replace("跑完 24 条门禁", "跑完 22 条门禁")}
+        if ov2["CONTRIBUTING.md"] == cb:
+            ck("E2 CONTRIBUTING 注入未命中", False, "锚串失配，需同步本测试")
+        else:
+            ok_e2, msg_e2 = rot.v11_count_check(ROOT, rd, measured=measured,
+                                                disk_overrides=ov2)
+            ck("E2 CONTRIBUTING check 计数被改必红", not ok_e2,
+               "" if not ok_e2 else f"被放行！msg={msg_e2[:120]}")
+
+        # E3 release-engineer.md 24→22（内测轮真实漂移复发模拟）
+        re_md = rd_file("agents/release-engineer.md")
+        ov3 = {"agents/release-engineer.md": re_md.replace("（24 门禁）", "（22 门禁）")}
+        if ov3["agents/release-engineer.md"] == re_md:
+            ck("E3 release-engineer 注入未命中", False, "锚串失配，需同步本测试")
+        else:
+            ok_e3, msg_e3 = rot.v11_count_check(ROOT, rd, measured=measured,
+                                                disk_overrides=ov3)
+            ck("E3 成员 MD 门禁计数被改必红", not ok_e3,
+               "" if not ok_e3 else f"被放行！msg={msg_e3[:120]}")
+
+        # E4 team-lead.md 验证段计数被改
+        tl = rd_file("agents/research-orchestration-team-team-lead.md")
+        ov4 = {"agents/research-orchestration-team-team-lead.md":
+               tl.replace("复跑 24 条门禁", "复跑 20 条门禁")}
+        if ov4["agents/research-orchestration-team-team-lead.md"] == tl:
+            ck("E4 team-lead 注入未命中", False, "锚串失配，需同步本测试")
+        else:
+            ok_e4, msg_e4 = rot.v11_count_check(ROOT, rd, measured=measured,
+                                                disk_overrides=ov4)
+            ck("E4 team-lead 验证段计数被改必红", not ok_e4,
+               "" if not ok_e4 else f"被放行！msg={msg_e4[:120]}")
+
+        # E5 SKILL.md 措辞变动（锚串失配：全角空格差异也应红）
+        sk = rd_file("skills/research-orchestration-workflow/SKILL.md")
+        ov5 = {"skills/research-orchestration-workflow/SKILL.md":
+               sk.replace("（24 条门禁", "（24条门禁")}
+        if ov5["skills/research-orchestration-workflow/SKILL.md"] == sk:
+            ck("E5 SKILL.md 注入未命中", False, "锚串失配，需同步本测试")
+        else:
+            ok_e5, msg_e5 = rot.v11_count_check(ROOT, rd, measured=measured,
+                                                disk_overrides=ov5)
+            ck("E5 SKILL.md 锚串措辞漂移必红", not ok_e5,
+               "" if not ok_e5 else f"被放行！msg={msg_e5[:120]}")
+
+        # E6 workmap gates 全集 ≠ 代码表（真值源自相矛盾必须先红）
+        import json as _json
+        wm_text = rd_file("workmap.json")
+        wm_mut = _json.loads(wm_text)
+        wm_mut["gates"]["static"] = wm_mut["gates"]["static"][:-1]
+        ov6 = {"workmap.json": _json.dumps(wm_mut, ensure_ascii=False)}
+        ok_e6, msg_e6 = rot.v11_count_check(ROOT, rd, measured=measured,
+                                            disk_overrides=ov6)
+        ck("E6 workmap 与代码表门禁数打架必红", not ok_e6,
+           "" if not ok_e6 else f"被放行！msg={msg_e6[:120]}")
+
+        # E7 无注入正例（注入机制本身不误伤干净仓库）
+        ok_e7, _ = rot.v11_count_check(ROOT, rd, measured=measured,
+                                       disk_overrides={})
+        ck("E7 空注入正例不误伤", ok_e7,
+           "" if ok_e7 else "空 overrides 判红 = 探针误伤")
+
     print(f"\n{'=' * 60}")
     print(f"RESULT: {_passed} passed, {_failed} failed")
     return 0 if _failed == 0 else 1

@@ -54,6 +54,18 @@
 - `rot.py verify` **V0–V11 ALL GREEN**；`workmap_check` W1–W12 19 项通过；`workmap_check --self-test` 9/9；`tests/test_v11_count_check.py` 22/22；`tests/test_observe_and_spawn_ledger.py` 54/54；`tests/test_team_lead_member_coverage.py` 5/5。
 - CI 有效门禁 step **23 → 25**（+Observe layer/P0-1·P0-3、+Lead routing coverage/P0-2）；workflow 定义 `- name:` 27 条（25 门禁 + `Checkout` + `Setup Python`），CI 实测 run 总 step **31**（run `47136391715`，+4 自动 step：Set up job / Post Setup Python / Post Checkout / Complete job）。`ci_step_map` 25 条 ≡ CI 有效 step 25 个 ≡ 门禁全集 25 条，V4 双向集合断言通过。
 
+### Feat — V11 声明位探针：内测轮 7 处漂移位收编进自动门禁（2026-12-04）
+
+把内测轮人工补齐的 7 个「当前态」计数声明位从「人眼盯」升级为 V11 自动探针（V11 探针 10 项 → **17 项**；自测 22 → **29 条**）：
+
+- **7 个声明位**：README 结构树 validate.yml 注释、CONTRIBUTING（CI step 声明 + check 推荐语两处）、WORKMAP check 命令注释、`release-engineer.md` 发布硬证明、`team-lead.md` 验证段、`SKILL.md` 统一 CLI 行。
+- **零魔数**：锚串全部由真值源派生——门禁总数 = `len(GATES) + len(OUTSIDE_GATES)`（25）、CI step = workflow 非平台 step 数、静态/结构/文档分组数 = `workmap.json gates`；另加「代码表 ∪ OUTSIDE_GATES ≡ workmap gates 全集」交叉自检（真值源打架先红）。
+- **`disk_overrides` 注入口**：声明位读的是磁盘文件而非传入的 `rd`，负例测试若只篡改 `rd` 会「误绿 + 全量探针被无辜连坐红」（实测踩过）；注入口形态 `{相对路径: 虚拟内容}`，生产路径不传、语义与 `measured` 相同——只替「读文件」提供素材，比对逻辑原样生效，注入不能替探针放行。
+- **E1–E7 负例固化**进 `test_v11_count_check.py`：静态数改 / CONTRIBUTING 计数改 / 成员 MD 计数改（内测轮真实漂移复发模拟）/ team-lead 计数改 / SKILL.md 措辞漂移 / workmap 与代码表打架 / 空注入不误伤，七组均精确判红。
+- 实现期自纠 2 处口径错误：`GATES` 表 24 条含结构检查不能当静态数（改读 workmap 分组）；CI step 25 = check 24 + verify 1（初版错用 24）。
+
+校验：verify V0–V11 ALL GREEN（V11 17 项）；`test_v11_count_check.py` 29/29。
+
 ### Fix — 文档计数全面校正 + 评分器空名拒绝（2026-12-04 内测轮）
 
 全仓内部测试与调试轮（README 设计目标回顾 → 协议 fuzz → 状态机并发 → 观测层端到端）：

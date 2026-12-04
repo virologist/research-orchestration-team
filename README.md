@@ -110,7 +110,7 @@ research-orchestration-team/
 │   ├── test_f7_confirmation_anchor.py              # F7 授权锚点护栏（用户代裁审计路径）· 7 条
 │   ├── test_observe_and_spawn_ledger.py            # P0-1/P0-3 观测层 + spawn 账本 + token 语义 · 54 条
 │   ├── test_team_lead_member_coverage.py           # P0-2 主理人路由覆盖率（12 成员接线 + 授权硬约束）· 5 条
-│   └── test_v11_count_check.py                     # P1-3 V11 计数一致性门禁注入式负例（不得假绿）· 21 条
+│   └── test_v11_count_check.py                     # P1-3 V11 计数一致性门禁注入式负例（含声明位探针 E1–E7）· 29 条
 ├── avatars/                                         # 14 张（12 成员 + 团队 + 保留的历史 domain-expert.png），随 git 分发
 ├── docs/
 │   ├── REDTEAM-REPORT.md                           # 红队审查报告（5 维度 · 缺陷 · 回归证据）
@@ -409,7 +409,7 @@ python3 tests/test_v4_set_check.py                 # R4 V4 step↔gate 集合比
 python3 tests/test_f7_confirmation_anchor.py       # F7 授权锚点护栏 7 条（无锚点/类型不符/锚点不存在仍红）
 python3 tests/test_observe_and_spawn_ledger.py     # 观测层 + spawn 账本 + token 语义 54 条（P0-1/P0-3）
 python3 tests/test_team_lead_member_coverage.py    # 主理人路由覆盖率 5 条（P0-2：12 成员接线 + 授权硬约束）
-python3 tests/test_v11_count_check.py              # V11 计数一致性门禁注入负例（P1-3：篡改/锚点失效/声明全删/注入不自洽 均必红）
+python3 tests/test_v11_count_check.py              # V11 计数一致性门禁注入负例（P1-3：篡改/锚点失效/声明全删/注入不自洽/声明位漂移 E1–E7 均必红）
 python3 skills/research-orchestration-workflow/scripts/state_io.py resume --help     # 状态持久化工具存在性自检
 python3 skills/research-orchestration-workflow/scripts/topic_scoring.py --topic probe \
   --originality 8 --feasibility 7 --value-density 9 --data-availability 7 \

@@ -182,8 +182,9 @@ python3 tests/test_observe_and_spawn_ledger.py
 #     四名工程成员已接入路由/Workflow；release-engineer 授权硬约束在位（禁自动 spawn）
 python3 tests/test_team_lead_member_coverage.py
 
-# 31. V11 计数一致性门禁注入式负例（P1-3）：证明「README 声明值 ↔ 脚本实测值」
-#     比对真的会红 —— 篡改数字 / 锚点失效 / 声明全删 / 注入不自洽值 四类失效模式全覆盖。
+# 31. V11 计数一致性门禁注入式负例（29 条，P1-3）：证明「README 声明值 ↔ 脚本实测值」
+#     比对真的会红 —— 篡改数字 / 锚点失效 / 声明全删 / 注入不自洽值 / 声明位漂移（E1–E7，
+#     覆盖 README 结构树注释、CONTRIBUTING、WORKMAP、成员 MD、SKILL.md 七个声明位）全覆盖。
 #     含唯一一次真跑全量探针（约 100s），故排在清单末位。
 python3 tests/test_v11_count_check.py
 ```
